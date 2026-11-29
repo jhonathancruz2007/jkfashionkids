@@ -2,9 +2,12 @@
 
 import { useState, useEffect, useMemo } from "react"
 import Link from "next/link"
-import { Heart, ShoppingBag, Bell, Loader2, ArrowRight, X, CheckCircle2, Mail, Phone, AlertCircle, Palette } from "lucide-react"
+import { Heart, ShoppingBag, Bell, Loader2, X, CheckCircle2, Mail, AlertCircle } from "lucide-react"
 import { useFavoritos } from "@/lib/favoritos-context"
 import { useCarrinho } from "@/lib/carrinho-context"
+import SemFoto from "@/components/SemFoto"
+import { tocarSomSacola } from "@/lib/sons"
+import { formatarNomeProduto, formatarPreco, imagemValida, PARCELAS_SEM_JUROS } from "@/lib/apresentacao"
 
 export interface Produto {
   id?: string
@@ -159,7 +162,10 @@ function obterEstoqueDaCorCard(produto: Produto, cor: string, tamanho: string): 
 
     // Quando não houver tamanho informado, soma todas as quantidades da cor.
     if (!tamanho) {
-      return Object.values(valor).reduce((total, quantidade) => total + (Number(quantidade) || 0), 0)
+      return Object.values(valor as Record<string, unknown>).reduce<number>(
+        (total, quantidade) => total + (Number(quantidade) || 0),
+        0
+      )
     }
 
     return 0
@@ -271,8 +277,6 @@ export function CardProduto({ produto, isAdmin, onAlterarExibicaoAdmin }: CardPr
     setFavoritoLocal(estaFavoritadoNoContexto)
   }, [estaFavoritadoNoContexto])
 
-  const tema = obterTemaFixo(produto)
-
   const tamanhosProduto = useMemo(
     () => extrairListaTextos(produto.tamanhos || produto.tamanho),
     [produto.tamanhos, produto.tamanho]
@@ -302,6 +306,7 @@ export function CardProduto({ produto, isAdmin, onAlterarExibicaoAdmin }: CardPr
   const [enviandoAviso, setEnviandoAviso] = useState(false)
   const [sucessoAviso, setSucessoAviso] = useState(false)
   const [carregandoPerfil, setCarregandoPerfil] = useState(false)
+  const [erroAviso, setErroAviso] = useState("")
 
   const emEstoque = !isTamanhoEsgotadoCard(produto, tamanhoSelecionado)
 
@@ -319,18 +324,21 @@ export function CardProduto({ produto, isAdmin, onAlterarExibicaoAdmin }: CardPr
   }
 
   // Lógica para extrair a primeira e a segunda imagem
+  // Imagens provisórias (placeholder) contam como "sem foto"
   const listaImagens = useMemo(() => {
-    if (Array.isArray(produto.imagens) && produto.imagens.length > 0) return produto.imagens
-    if (Array.isArray(produto.fotos) && produto.fotos.length > 0) return produto.fotos
-    if (produto.imagemUrl) return [produto.imagemUrl]
-    if (produto.imagem) return [produto.imagem]
-    return []
+    const candidatas = [
+      ...(Array.isArray(produto.imagens) ? produto.imagens : []),
+      ...(Array.isArray(produto.fotos) ? produto.fotos : []),
+      produto.imagemUrl,
+      produto.imagem,
+    ]
+    return [...new Set(candidatas.filter(imagemValida))]
   }, [produto])
 
   const imagemPrincipal = listaImagens[0] || null
   const imagemSecundaria = listaImagens[1] || null
 
-  const nomeProduto = extrairTexto(produto.nome) || "Produto"
+  const nomeProduto = formatarNomeProduto(extrairTexto(produto.nome))
 
   const exibirNotificacao = (texto: string, tipo: "sucesso" | "alerta" | "erro" = "alerta") => {
     setNotificacao({ texto, tipo })
@@ -421,6 +429,7 @@ export function CardProduto({ produto, isAdmin, onAlterarExibicaoAdmin }: CardPr
       const detalhesCor = corLimpa ? ` • Cor: ${corLimpa}` : ""
       const msgSucesso = `Peça (Tam. ${tamanhoLimpo}${detalhesCor}) adicionada com sucesso ao seu carrinho!`
       exibirNotificacao(msgSucesso, "sucesso")
+      tocarSomSacola()
 
   
       if (typeof recarregarCarrinho === "function") {
@@ -465,16 +474,14 @@ export function CardProduto({ produto, isAdmin, onAlterarExibicaoAdmin }: CardPr
     e.stopPropagation()
     setModalAvisoAberto(true)
     setSucessoAviso(false)
-    setTipoContatoAviso("whatsapp")
+    setErroAviso("")
+    setTipoContatoAviso("email")
     setContatoAviso("")
     setCarregandoPerfil(true)
 
+    // Preenche com o e-mail de quem está logado (não exige login)
     try {
       const res = await fetch("/api/cliente/resumo")
-      if (res.status === 401) {
-        window.location.href = "/login"
-        return
-      }
       if (res.ok) {
         const data = await res.json()
         const usuario = data.cliente || data.user || data
@@ -490,7 +497,7 @@ export function CardProduto({ produto, isAdmin, onAlterarExibicaoAdmin }: CardPr
 
         setEmailPerfil(emailUsuario)
         setWppPerfil(wppUsuario)
-        setContatoAviso(wppUsuario)
+        setContatoAviso(emailUsuario)
       }
     } catch (err) {
       console.error("Erro ao buscar perfil do usuário:", err)
@@ -505,17 +512,23 @@ export function CardProduto({ produto, isAdmin, onAlterarExibicaoAdmin }: CardPr
 
     try {
       setEnviandoAviso(true)
-      await fetch("/api/cliente/aviso-estoque", {
+      setErroAviso("")
+      const res = await fetch("/api/cliente/avise-me", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           produtoId: idProduto,
           tamanho: tamanhoSelecionado,
           cor: corSelecionada || null,
-          tipo: tipoContatoAviso,
-          contato: contatoAviso,
+          email: contatoAviso.trim(),
+          telefone: wppPerfil || null,
         }),
       })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setErroAviso(data.erro || "Não foi possível cadastrar o aviso. Tente novamente.")
+        return
+      }
 
       setSucessoAviso(true)
       setTimeout(() => {
@@ -524,378 +537,283 @@ export function CardProduto({ produto, isAdmin, onAlterarExibicaoAdmin }: CardPr
       }, 3500)
     } catch (err) {
       console.error("Erro ao cadastrar aviso:", err)
-      setSucessoAviso(true)
-      setTimeout(() => setModalAvisoAberto(false), 3000)
+      setErroAviso("Sem conexão. Tente novamente.")
     } finally {
       setEnviandoAviso(false)
     }
   }
 
+  const totalEstoque = (() => {
+    const mapa = getEstoqueTamanhosObj(produto)
+    const valores = Object.values(mapa)
+    if (valores.length > 0) return valores.reduce((t, q) => t + (Number(q) || 0), 0)
+    return Number(produto.estoque ?? produto.quantidade ?? produto.qtd ?? 1) || 0
+  })()
+  const esgotadoTotal = totalEstoque <= 0
+  const ultimasUnidades = !esgotadoTotal && totalEstoque <= 3
+  const parcela = precoFinal / PARCELAS_SEM_JUROS
+  const temOpcoes = tamanhosProduto.length > 0 || coresProduto.length > 0
+
   return (
-    <div
+    <article
       onClick={handleCardClick}
-      className={`group relative self-start h-fit w-full overflow-hidden rounded-3xl bg-white border-2 p-4 shadow-sm flex flex-col transition-all duration-300 hover:-translate-y-1 cursor-pointer ${tema.border} ${tema.hoverShadow}`}
+      className="group relative flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-[22px] border border-linha bg-white transition duration-300 hover:-translate-y-0.5 hover:border-rosa/50 hover:shadow-[0_18px_40px_-22px_rgba(109,63,192,0.45)]"
     >
-      <div className={`absolute top-0 left-0 right-0 h-1.5 w-full ${tema.topBar}`} />
-
-      <div className="flex flex-col pt-1">
-        <div className="relative block overflow-hidden rounded-2xl bg-neutral-100 aspect-square">
-          {temDesconto && percentualDesconto > 0 && (
-            <div className="absolute top-3 left-3 z-10 bg-red-600 text-white text-[10px] sm:text-xs font-black px-2.5 py-0.5 rounded-full shadow-md animate-pulse">
-              -{percentualDesconto}%
-            </div>
-          )}
-
-          <Link href={`/produtos/${idProduto}`} className="block w-full h-full relative overflow-hidden">
-            {imagemPrincipal ? (
-              <>
+      <div className="relative aspect-[4/5] overflow-hidden bg-[#faf7fc]">
+        <Link href={`/produtos/${idProduto}`} className="block h-full w-full" aria-label={nomeProduto}>
+          {imagemPrincipal ? (
+            <>
+              <img
+                src={imagemPrincipal}
+                alt={nomeProduto}
+                loading="lazy"
+                decoding="async"
+                className={`h-full w-full object-cover transition duration-500 group-hover:scale-[1.04] ${
+                  imagemSecundaria ? "group-hover:opacity-0" : ""
+                } ${esgotadoTotal ? "opacity-60" : ""}`}
+              />
+              {imagemSecundaria && (
                 <img
-                  src={imagemPrincipal}
-                  alt={nomeProduto}
+                  src={imagemSecundaria}
+                  alt=""
                   loading="lazy"
                   decoding="async"
-                  className={`w-full h-full object-cover transition-all duration-500 group-hover:scale-105 ${
-                    imagemSecundaria ? "group-hover:opacity-0" : ""
-                  }`}
+                  className="absolute inset-0 h-full w-full object-cover opacity-0 transition duration-500 group-hover:scale-[1.04] group-hover:opacity-100"
                 />
-                {imagemSecundaria && (
-                  <img
-                    src={imagemSecundaria}
-                    alt={`${nomeProduto} - Imagem 2`}
-                    loading="lazy"
-                    decoding="async"
-                    className="absolute inset-0 w-full h-full object-cover opacity-0 transition-all duration-500 group-hover:opacity-100 group-hover:scale-105"
-                  />
-                )}
-              </>
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-neutral-400 text-xs font-semibold">
-                Sem imagem
-              </div>
-            )}
-          </Link>
-
-          {notificacao && (
-            <div
-              className={`absolute inset-x-2 top-2 z-40 p-3 rounded-2xl backdrop-blur-md shadow-2xl border transition-all duration-300 animate-in fade-in zoom-in-95 slide-in-from-top-3 ${
-                notificacao.tipo === "sucesso"
-                  ? "bg-emerald-950/85 text-white border-emerald-500/40 shadow-emerald-900/20"
-                  : notificacao.tipo === "alerta"
-                  ? "bg-amber-950/85 text-white border-amber-500/40 shadow-amber-900/20"
-                  : "bg-rose-950/85 text-white border-rose-500/40 shadow-rose-900/20"
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl backdrop-blur-sm ${
-                    notificacao.tipo === "sucesso"
-                      ? "bg-emerald-500/20 text-emerald-300"
-                      : notificacao.tipo === "alerta"
-                      ? "bg-amber-500/20 text-amber-300"
-                      : "bg-rose-500/20 text-rose-300"
-                  }`}
-                >
-                  {notificacao.tipo === "sucesso" && <CheckCircle2 className="h-4 w-4" />}
-                  {notificacao.tipo === "alerta" && <AlertCircle className="h-4 w-4" />}
-                  {notificacao.tipo === "erro" && <X className="h-4 w-4" />}
-                </div>
-
-                <div className="flex-1 pr-1">
-                  <span className="block text-[9px] font-black uppercase tracking-widest opacity-60">
-                    Aviso
-                  </span>
-                  <p className="text-[11px] font-medium leading-snug tracking-tight">
-                    {notificacao.texto}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setNotificacao(null)}
-                  className="rounded-lg p-1 opacity-60 hover:opacity-100 hover:bg-white/10 transition-all"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Seletor de opções fora da imagem para não cobrir o produto nem bloquear o clique do card. */}
-          {modalAvisoAberto && (
-            <div 
-              className="absolute inset-0 bg-white/95 backdrop-blur-md z-30 p-3.5 flex flex-col justify-between rounded-2xl shadow-2xl border border-rose-200 animate-in fade-in zoom-in-95 duration-200 overflow-y-auto max-h-full"
-            >
-              <div className="flex items-center justify-between border-b border-neutral-100 pb-2">
-                <div className="flex items-center gap-1.5 text-xs font-black text-neutral-900">
-                  <Bell className="h-4 w-4 text-rose-600" /> Indisponível no momento
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setModalAvisoAberto(false)}
-                  className="p-1 rounded-xl text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700 transition-colors"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              {sucessoAviso ? (
-                <div className="flex flex-col items-center justify-center text-center py-4 space-y-2">
-                  <CheckCircle2 className="h-10 w-10 text-emerald-600 animate-bounce" />
-                  <p className="text-[11px] font-bold text-neutral-800">
-                    Perfeito! Avisaremos você assim que o tamanho <span className="text-rose-600">{tamanhoSelecionado}</span>{corSelecionada ? <> na cor <span className="text-rose-600">{corSelecionada}</span></> : ""} estiver disponível.
-                  </p>
-                </div>
-              ) : (
-                <form onSubmit={enviarAvisoEstoque} className="space-y-2.5 py-1">
-                  <div className="text-[10px] text-neutral-600 font-medium leading-snug">
-                    Não há estoque disponível para adicionar este item. Deseja ser avisado quando chegar?
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTipoContatoAviso("whatsapp")
-                        setContatoAviso(wppPerfil)
-                      }}
-                      className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl text-[10px] font-bold border transition-all ${
-                        tipoContatoAviso === "whatsapp"
-                          ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
-                          : "bg-neutral-50 text-neutral-600 border-neutral-200 hover:bg-neutral-100"
-                      }`}
-                    >
-                      <Phone className="h-3 w-3" /> WhatsApp
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTipoContatoAviso("email")
-                        setContatoAviso(emailPerfil)
-                      }}
-                      className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl text-[10px] font-bold border transition-all ${
-                        tipoContatoAviso === "email"
-                          ? "bg-neutral-900 text-white border-neutral-900 shadow-sm"
-                          : "bg-neutral-50 text-neutral-600 border-neutral-200 hover:bg-neutral-100"
-                      }`}
-                    >
-                      <Mail className="h-3 w-3" /> E-mail
-                    </button>
-                  </div>
-
-                  <div className="relative">
-                    <input
-                      type={tipoContatoAviso === "email" ? "email" : "text"}
-                      required
-                      placeholder={
-                        carregandoPerfil
-                          ? "Buscando dados..."
-                          : tipoContatoAviso === "whatsapp"
-                          ? "Seu WhatsApp (com DDD)"
-                          : "Seu e-mail"
-                      }
-                      value={contatoAviso}
-                      onChange={(e) => setContatoAviso(e.target.value)}
-                      className="w-full rounded-xl bg-neutral-50 border border-neutral-200 py-2 px-3 text-[11px] text-neutral-800 placeholder:text-neutral-400 focus:border-rose-600 focus:bg-white focus:outline-none transition-all pr-8"
-                    />
-                    {carregandoPerfil && (
-                      <Loader2 className="absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 animate-spin text-rose-600" />
-                    )}
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={enviandoAviso || carregandoPerfil}
-                    className="w-full flex items-center justify-center gap-1.5 py-2 rounded-xl text-[11px] font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition-all disabled:opacity-70 active:scale-95"
-                  >
-                    {enviandoAviso && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                    {enviandoAviso ? "Enviando..." : "Quero ser avisado"}
-                  </button>
-                </form>
               )}
-
-              <div className="text-[9px] text-neutral-400 text-center border-t border-neutral-100 pt-1">
-                JK Fashion Kids • Alerta de Estoque
-              </div>
-            </div>
+            </>
+          ) : (
+            <SemFoto compacto />
           )}
+        </Link>
 
-          <button
-            type="button"
-            onClick={handleFavoritar}
-            disabled={carregandoFav}
-            aria-label="Favoritar produto"
-            className="absolute top-3 right-3 z-30 flex h-8 w-8 items-center justify-center rounded-full bg-white/80 backdrop-blur-md border border-neutral-200 shadow-sm transition-all hover:scale-110 active:scale-95 disabled:opacity-50 cursor-pointer"
-          >
-            {carregandoFav ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-rose-600" />
-            ) : (
-              <Heart
-                className={`h-4 w-4 transition-colors ${
-                  favoritoLocal ? "fill-rose-600 text-rose-600" : "text-neutral-400 hover:text-rose-600"
-                }`}
-              />
-            )}
-          </button>
+        {/* Selos */}
+        <div className="pointer-events-none absolute left-2.5 top-2.5 z-10 flex flex-col items-start gap-1.5">
+          {temDesconto && percentualDesconto > 0 && (
+            <span className="rounded-full bg-rosa-forte px-2.5 py-1 text-[11px] font-black text-white shadow-sm">
+              -{percentualDesconto}%
+            </span>
+          )}
+          {esgotadoTotal ? (
+            <span className="rounded-full bg-tinta px-2.5 py-1 text-[11px] font-bold text-white">Esgotado</span>
+          ) : ultimasUnidades ? (
+            <span className="rounded-full bg-sol px-2.5 py-1 text-[11px] font-bold text-tinta">Últimas unidades</span>
+          ) : null}
         </div>
 
-          {(tamanhosProduto.length > 0 || coresProduto.length > 0) && !modalAvisoAberto && (
-            <div
-              className="mt-0 max-h-0 overflow-hidden rounded-2xl border border-transparent pt-0 opacity-0 pointer-events-none origin-top sm:transition-[max-height,margin,opacity,transform,background-color,border-color,box-shadow] sm:duration-350 sm:ease-out sm:group-hover:mt-2 sm:group-hover:max-h-[280px] sm:group-hover:opacity-100 sm:group-hover:pointer-events-auto sm:group-hover:border-neutral-100 sm:group-hover:bg-neutral-50/80 sm:group-hover:shadow-sm"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="mb-1.5 flex items-center justify-between">
-                <span className="text-[8px] font-extrabold uppercase tracking-[0.14em] text-neutral-400">
-                  Escolha sua opção
-                </span>
-                <span className="text-[8px] font-semibold text-neutral-400">
-                  {tamanhosProduto.length > 0 && coresProduto.length > 0 ? "Tamanho e cor" : tamanhosProduto.length > 0 ? "Tamanho" : "Cor"}
-                </span>
-              </div>
-
-              {tamanhosProduto.length > 0 && (
-                <div>
-                  <div className="mb-1.5 flex items-center justify-between gap-2 text-[9px] font-bold uppercase tracking-wide text-neutral-500">
-                    <span>Tamanho</span>
-                    <span className="font-black text-neutral-900">{tamanhoSelecionado || "Selecione"}</span>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                    {tamanhosProduto.map((tam) => {
-                      const selecionado = tamanhoSelecionado === tam
-                      const esgotado = isTamanhoEsgotadoCard(produto, tam)
-
-                      return (
-                        <button
-                          key={tam}
-                          type="button"
-                          disabled={esgotado}
-                          onClick={(e) => selecionarTamanho(tam, e)}
-                          className={`h-7 min-w-[30px] shrink-0 rounded-full border px-2 text-[10px] font-bold transition-all ${
-                            selecionado
-                              ? "border-neutral-900 bg-neutral-900 text-white shadow-sm"
-                              : esgotado
-                              ? "cursor-not-allowed border-neutral-200 bg-neutral-100 text-neutral-400"
-                              : "border-neutral-200 bg-white text-neutral-700 hover:border-neutral-400 hover:bg-neutral-100"
-                          }`}
-                        >
-                          <span className={esgotado ? "line-through decoration-red-500 decoration-2" : ""}>
-                            {tam}
-                          </span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {coresProduto.length > 0 && (
-                <div className={tamanhosProduto.length > 0 ? "mt-2.5" : ""}>
-                  <div className="mb-1.5 flex items-center justify-between gap-2 text-[9px] font-bold uppercase tracking-wide text-neutral-500">
-                    <span>Cor</span>
-                    <span className="max-w-[60%] truncate font-black text-neutral-800 normal-case tracking-normal">
-                      {corSelecionada || "Selecione"}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                    {coresProduto.map((cor) => {
-                      const selecionada = normalizarCorTexto(corSelecionada) === normalizarCorTexto(cor)
-                      const esgotada = isCorEsgotadaCard(produto, cor, tamanhoSelecionado)
-
-                      return (
-                        <button
-                          key={cor}
-                          type="button"
-                          disabled={esgotada}
-                          onClick={(e) => {
-                            e.preventDefault()
-                            e.stopPropagation()
-                            setCorSelecionada(cor)
-                          }}
-                          className={`h-7 shrink-0 rounded-full border px-2.5 text-[10px] font-bold transition-all ${
-                            selecionada
-                              ? "border-violet-600 bg-violet-600 text-white shadow-sm"
-                              : esgotada
-                              ? "cursor-not-allowed border-neutral-200 bg-neutral-100 text-neutral-400"
-                              : "border-neutral-200 bg-white text-neutral-700 hover:border-violet-400 hover:bg-violet-50"
-                          }`}
-                        >
-                          <span className={esgotada ? "line-through decoration-red-500 decoration-2" : ""}>
-                            {cor}
-                          </span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {emEstoque ? (
-                <button
-                  type="button"
-                  disabled={adicionando}
-                  onClick={handleAdicionarAoCarrinho}
-                  className={`mt-2.5 flex w-full items-center justify-center gap-2 rounded-full py-2 text-[10px] font-bold transition-all shadow-sm active:scale-[0.98] ${tema.btnBg} disabled:opacity-70`}
-                >
-                  {adicionando ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <ShoppingBag className="h-3.5 w-3.5" />
-                  )}
-                  {adicionando ? "Adicionando..." : "Adicionar ao carrinho"}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={abrirModalAviso}
-                  className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-full bg-neutral-800 py-2 text-[10px] font-bold text-white shadow-sm transition-all hover:bg-neutral-900 active:scale-[0.98]"
-                >
-                  <Bell className="h-3.5 w-3.5" />
-                  Avise-me quando chegar
-                </button>
-              )}
-            </div>
+        {/* Favoritar */}
+        <button
+          type="button"
+          onClick={handleFavoritar}
+          disabled={carregandoFav}
+          aria-label={favoritoLocal ? "Remover dos favoritos" : "Adicionar aos favoritos"}
+          aria-pressed={favoritoLocal}
+          className="absolute right-2.5 top-2.5 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 shadow-sm backdrop-blur transition hover:scale-110 active:scale-95 disabled:opacity-60"
+        >
+          {carregandoFav ? (
+            <Loader2 className="h-4 w-4 animate-spin text-rosa-forte" />
+          ) : (
+            <Heart key={String(favoritoLocal)} className={`h-[18px] w-[18px] transition ${favoritoLocal ? "animate-pular fill-rosa-forte text-rosa-forte" : "text-tinta-suave"}`} />
           )}
+        </button>
 
-        <div className="pt-3 px-1">
-          <div>
-            <Link href={`/produtos/${idProduto}`}>
-              <h3 className="text-xs sm:text-sm font-bold text-neutral-800 line-clamp-2 transition-colors hover:text-rose-600 group-hover:text-rose-600 cursor-pointer">
-                {nomeProduto}
-              </h3>
-            </Link>
+        {/* Escolha rápida (computador): aparece sobre a foto ao passar o mouse */}
+        {temOpcoes && !modalAvisoAberto && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="pointer-events-none absolute inset-x-2 bottom-2 z-20 hidden translate-y-3 rounded-2xl bg-white/95 p-2.5 opacity-0 shadow-lg backdrop-blur transition duration-300 group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100 sm:block"
+          >
+            {tamanhosProduto.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {tamanhosProduto.map((tam) => {
+                  const selecionado = tamanhoSelecionado === tam
+                  const esgotado = isTamanhoEsgotadoCard(produto, tam)
+                  return (
+                    <button
+                      key={tam}
+                      type="button"
+                      disabled={esgotado}
+                      onClick={(e) => selecionarTamanho(tam, e)}
+                      aria-label={`Tamanho ${tam}${esgotado ? " (esgotado)" : ""}`}
+                      className={`h-8 min-w-8 rounded-full border px-2 text-xs font-bold transition ${
+                        selecionado
+                          ? "border-tinta bg-tinta text-white"
+                          : esgotado
+                          ? "cursor-not-allowed border-linha text-tinta-suave/50 line-through"
+                          : "border-linha bg-white text-tinta hover:border-rosa"
+                      }`}
+                    >
+                      {tam}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+
+            {coresProduto.length > 0 && (
+              <div className={`flex flex-wrap gap-1.5 ${tamanhosProduto.length > 0 ? "mt-2" : ""}`}>
+                {coresProduto.map((cor) => {
+                  const selecionada = normalizarCorTexto(corSelecionada) === normalizarCorTexto(cor)
+                  const esgotada = isCorEsgotadaCard(produto, cor, tamanhoSelecionado)
+                  return (
+                    <button
+                      key={cor}
+                      type="button"
+                      disabled={esgotada}
+                      onClick={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        setCorSelecionada(cor)
+                      }}
+                      className={`h-8 rounded-full border px-3 text-[11px] font-bold capitalize transition ${
+                        selecionada
+                          ? "border-lilas-forte bg-lilas-forte text-white"
+                          : esgotada
+                          ? "cursor-not-allowed border-linha text-tinta-suave/50 line-through"
+                          : "border-linha bg-white text-tinta hover:border-lilas"
+                      }`}
+                    >
+                      {cor.toLowerCase()}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+
+            {emEstoque ? (
+              <button
+                type="button"
+                disabled={adicionando}
+                onClick={handleAdicionarAoCarrinho}
+                className="btn-primario mt-2.5 w-full !py-2.5 !text-xs"
+              >
+                {adicionando ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShoppingBag className="h-4 w-4" />}
+                {adicionando ? "Adicionando…" : "Adicionar à sacola"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={abrirModalAviso}
+                className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-full bg-tinta py-2.5 text-xs font-bold text-white transition hover:bg-[#3b3157]"
+              >
+                <Bell className="h-4 w-4" />
+                Avise-me quando chegar
+              </button>
+            )}
           </div>
+        )}
 
-          <div className="mt-3 flex items-center justify-between gap-2 border-t border-neutral-100 pt-2.5">
-            <div className="flex flex-col">
-              {temDesconto && (
-                <span className="text-[10px] sm:text-xs font-semibold text-neutral-400 line-through">
-                  {precoOriginalNum.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
-                </span>
-              )}
-              <span className={`text-sm sm:text-base font-black ${temDesconto ? "text-red-600" : tema.priceText}`}>
-                {precoFinal.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
-              </span>
-            </div>
-
-            <Link
-              href={`/produtos/${idProduto}`}
-              className="text-xs font-bold text-neutral-500 hover:text-neutral-800 transition-colors inline-flex items-center gap-1 shrink-0"
+        {/* Mensagem rápida */}
+        {notificacao && (
+          <div
+            role="status"
+            className={`absolute inset-x-2 top-2 z-40 flex items-start gap-2.5 rounded-2xl p-3 text-white shadow-xl ${
+              notificacao.tipo === "sucesso" ? "bg-[#1f7a4d]" : notificacao.tipo === "alerta" ? "bg-[#8a5a00]" : "bg-[#a3123f]"
+            }`}
+          >
+            {notificacao.tipo === "sucesso" ? (
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+            ) : (
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            )}
+            <p className="flex-1 text-xs font-medium leading-snug">{notificacao.texto}</p>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                setNotificacao(null)
+              }}
+              className="rounded-md p-0.5 opacity-80 hover:opacity-100"
+              aria-label="Fechar aviso"
             >
-              Ver detalhes <ArrowRight className="h-3 w-3" />
-            </Link>
+              <X className="h-3.5 w-3.5" />
+            </button>
           </div>
+        )}
+
+        {/* Avise-me */}
+        {modalAvisoAberto && (
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="absolute inset-0 z-30 flex flex-col justify-center overflow-y-auto bg-white/95 p-4 backdrop-blur"
+          >
+            <button
+              type="button"
+              onClick={() => setModalAvisoAberto(false)}
+              className="absolute right-2.5 top-2.5 rounded-full p-1.5 text-tinta-suave hover:bg-[#faf7fc]"
+              aria-label="Fechar"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            {sucessoAviso ? (
+              <div className="space-y-2 text-center">
+                <CheckCircle2 className="mx-auto h-10 w-10 text-[#1f7a4d]" />
+                <p className="text-sm font-semibold text-tinta">Pronto! Avisamos por e-mail quando chegar.</p>
+              </div>
+            ) : (
+              <form onSubmit={enviarAvisoEstoque} className="space-y-3">
+                <div className="flex items-center gap-2 text-sm font-bold text-tinta">
+                  <Bell className="h-4 w-4 text-rosa-forte" /> Avise-me quando chegar
+                </div>
+                <p className="text-xs leading-snug text-tinta-suave">
+                  {tamanhoSelecionado ? `Tamanho ${tamanhoSelecionado}` : "Este item"}
+                  {corSelecionada ? ` · ${corSelecionada.toLowerCase()}` : ""} está esgotado. Deixe seu e-mail que
+                  avisamos assim que voltar.
+                </p>
+                <div className="relative">
+                  <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-tinta-suave" />
+                  <input
+                    type="email"
+                    required
+                    placeholder={carregandoPerfil ? "Buscando seus dados…" : "seu@email.com"}
+                    value={contatoAviso}
+                    onChange={(e) => setContatoAviso(e.target.value)}
+                    className="h-10 w-full rounded-full border border-linha bg-[#faf7fc] pl-9 pr-3 text-sm text-tinta focus:border-rosa focus:bg-white focus:outline-none"
+                  />
+                </div>
+                {erroAviso && <p className="text-xs font-medium text-[#a3123f]">{erroAviso}</p>}
+                <button type="submit" disabled={enviandoAviso || carregandoPerfil} className="btn-primario w-full !py-2.5 !text-xs">
+                  {enviandoAviso && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {enviandoAviso ? "Enviando…" : "Quero ser avisado"}
+                </button>
+              </form>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Nome e preço */}
+      <div className="flex flex-1 flex-col p-3.5 sm:p-4">
+        <Link href={`/produtos/${idProduto}`}>
+          <h3 className="line-clamp-2 min-h-[2.5rem] font-sans text-[13px] font-semibold leading-5 text-tinta transition group-hover:text-rosa-forte sm:text-sm">
+            {nomeProduto}
+          </h3>
+        </Link>
+
+        <div className="mt-auto pt-2.5">
+          {temDesconto && (
+            <span className="block text-xs text-tinta-suave line-through">{formatarPreco(precoOriginalNum)}</span>
+          )}
+          <span className={`block text-lg font-extrabold leading-tight ${temDesconto ? "text-rosa-forte" : "text-tinta"}`}>
+            {formatarPreco(precoFinal)}
+          </span>
+          {precoFinal > 0 && (
+            <span className="block text-[11px] text-tinta-suave sm:text-xs">
+              ou {PARCELAS_SEM_JUROS}x de {formatarPreco(parcela)} sem juros
+            </span>
+          )}
         </div>
       </div>
 
       {isAdmin && onAlterarExibicaoAdmin && (
-        <div className="mt-3 pt-2 border-t border-neutral-100 flex items-center justify-between gap-1 text-[11px]">
-          <span className="font-bold text-neutral-500">Exibição:</span>
+        <div className="flex items-center justify-between gap-1 border-t border-linha px-3.5 py-2 text-[11px]">
+          <span className="font-bold text-tinta-suave">Exibição:</span>
           <select
             value={produto.localCard || "CATALOGO_APENAS"}
             onChange={(e) => onAlterarExibicaoAdmin(idProduto, e.target.value)}
             onClick={(e) => e.stopPropagation()}
-            className="rounded-xl bg-neutral-100 border border-neutral-200 py-1 px-2 text-[11px] font-bold text-neutral-700 focus:outline-none"
+            className="rounded-xl border border-linha bg-[#faf7fc] px-2 py-1 text-[11px] font-bold text-tinta focus:outline-none"
           >
             <option value="HOME_DESTAQUE">Destaque</option>
             <option value="HOME_NOVIDADES">Novidades</option>
@@ -904,6 +822,6 @@ export function CardProduto({ produto, isAdmin, onAlterarExibicaoAdmin }: CardPr
           </select>
         </div>
       )}
-    </div>
+    </article>
   )
 }

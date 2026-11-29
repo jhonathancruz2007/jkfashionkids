@@ -16,7 +16,7 @@ interface ItemCarrinho {
   precoOriginal?: number;
   quantidade: number;
   tamanho: string;
-  cor?: string;
+  cor?: string | null;
   imagem?: string;
   imagemUrl?: string;
 }
@@ -323,12 +323,12 @@ export default function PaginaConfirmacao() {
   // rapidamente nesta página após o "Comprar agora".
   if (carregandoCarrinho) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-20 text-center font-sans text-slate-800">
-        <Loader2 className="mx-auto h-8 w-8 animate-spin text-violet-600" />
-        <h2 className="mt-4 font-display text-lg font-bold text-slate-900">
+      <div className="mx-auto max-w-xl px-4 py-20 text-center font-sans text-tinta">
+        <Loader2 className="mx-auto h-8 w-8 animate-spin text-lilas-forte" />
+        <h2 className="mt-4 font-display text-lg font-bold text-tinta">
           Carregando seu pedido...
         </h2>
-        <p className="mt-2 text-sm text-slate-500">
+        <p className="mt-2 text-sm text-tinta-suave">
           Estamos preparando os produtos para você.
         </p>
       </div>
@@ -337,13 +337,13 @@ export default function PaginaConfirmacao() {
 
   if (!itens || itens.length === 0) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-16 text-center font-sans text-slate-800">
+      <div className="mx-auto max-w-xl px-4 py-16 text-center font-sans text-tinta">
         <span className="text-5xl">🧸</span>
-        <h2 className="mt-4 font-display text-2xl font-bold text-slate-900">Seu carrinho está vazio</h2>
-        <p className="mt-2 text-sm text-slate-600">Adicione produtos antes de confirmar o pedido.</p>
+        <h2 className="mt-4 font-display text-2xl font-bold text-tinta">Seu carrinho está vazio</h2>
+        <p className="mt-2 text-sm text-tinta-suave">Adicione produtos antes de confirmar o pedido.</p>
         <Link
           href="/"
-          className="mt-6 inline-block rounded-xl bg-violet-600 px-6 py-3 font-display text-sm font-bold uppercase text-white shadow-lg shadow-violet-600/20 hover:bg-violet-700 transition-all"
+          className="mt-6 inline-block rounded-xl bg-lilas-forte px-6 py-3 font-display text-sm font-bold uppercase text-white shadow-lg shadow-violet-600/20 hover:bg-lilas-forte transition-all"
         >
           Ir para a Loja
         </Link>
@@ -352,37 +352,37 @@ export default function PaginaConfirmacao() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 font-sans text-slate-800">
+    <div className="mx-auto max-w-3xl px-4 py-8 font-sans text-tinta">
       <Link
         href="/"
-        className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-violet-600 transition-colors"
+        className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-tinta-suave hover:text-lilas-forte transition-colors"
       >
         <ArrowLeft className="h-4 w-4" /> Continuar Comprando
       </Link>
 
-      <h1 className="font-display text-2xl font-bold text-slate-900 mb-6 tracking-tight">Confirmação do Pedido</h1>
+      <h1 className="font-display text-2xl font-bold text-tinta mb-6 tracking-tight">Confirmação do Pedido</h1>
 
       <div className="space-y-6" ref={secaoFormularioRef}>
         {Object.keys(errosCampos).length > 0 && (
-          <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-xs font-bold text-red-600 shadow-sm">
+          <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-xs font-bold text-rosa-forte shadow-sm">
             <AlertCircle className="h-5 w-5 flex-shrink-0 text-red-500" />
             <span>Atenção: Corrija os campos destacados em vermelho para prosseguir.</span>
           </div>
         )}
 
         {/* 1. RESUMO DOS PRODUTOS */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="font-display text-lg font-bold text-slate-900 mb-4 border-b border-slate-100 pb-2">
+        <section className="rounded-2xl border border-linha bg-white p-5 shadow-sm">
+          <h2 className="font-display text-lg font-bold text-tinta mb-4 border-b border-linha pb-2">
             1. Produtos Escolhidos ({itens.length})
           </h2>
 
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-linha">
             {itens.map((item: ItemCarrinho, index: number) => {
               const temDesconto = item.precoOriginal && item.precoOriginal > item.preco;
 
               return (
                 <li key={`${item.id || item.slug || index}-${item.tamanho}-${item.cor || "sem-cor"}`} className="flex gap-4 py-3">
-                  <div className="relative h-16 w-14 flex-shrink-0 overflow-hidden rounded-xl bg-slate-100 border border-slate-200">
+                  <div className="relative h-16 w-14 flex-shrink-0 overflow-hidden rounded-xl bg-[#f3eef8] border border-linha">
                     <Image
                       src={item.imagemUrl || item.imagem || "/placeholder.png"}
                       alt={item.nome}
@@ -392,19 +392,19 @@ export default function PaginaConfirmacao() {
                   </div>
                   <div className="flex flex-1 justify-between items-center">
                     <div>
-                      <h3 className="font-display text-sm font-semibold text-slate-900">{item.nome}</h3>
-                      <p className="text-xs text-slate-500">
-                        Tamanho: <span className="font-bold text-violet-600">{item.tamanho}</span>
-                        {item.cor ? <> | Cor: <span className="font-bold text-rose-600">{item.cor}</span></> : ""}
+                      <h3 className="font-display text-sm font-semibold text-tinta">{item.nome}</h3>
+                      <p className="text-xs text-tinta-suave">
+                        Tamanho: <span className="font-bold text-lilas-forte">{item.tamanho}</span>
+                        {item.cor ? <> | Cor: <span className="font-bold text-rosa-forte">{item.cor}</span></> : ""}
                         {" "}| Qtd: {item.quantidade}
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="font-display text-sm font-bold text-slate-900">
+                      <p className="font-display text-sm font-bold text-tinta">
                         {formatador.format(item.preco * item.quantidade)}
                       </p>
                       {temDesconto && (
-                        <p className="text-[10px] font-medium text-slate-400 line-through">
+                        <p className="text-[10px] font-medium text-tinta-suave line-through">
                           {formatador.format(item.precoOriginal! * item.quantidade)}
                         </p>
                       )}
@@ -417,8 +417,8 @@ export default function PaginaConfirmacao() {
         </section>
 
         {/* 2. FORMA DE RECEBIMENTO */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="font-display text-lg font-bold text-slate-900 mb-4 border-b border-slate-100 pb-2">
+        <section className="rounded-2xl border border-linha bg-white p-5 shadow-sm">
+          <h2 className="font-display text-lg font-bold text-tinta mb-4 border-b border-linha pb-2">
             2. Como deseja receber o pedido?
           </h2>
 
@@ -428,14 +428,14 @@ export default function PaginaConfirmacao() {
               onClick={() => handleTipoEntregaChange("retirada")}
               className={`flex items-center gap-3 rounded-xl border p-4 text-left transition-all ${
                 tipoEntrega === "retirada"
-                  ? "border-violet-600 bg-violet-50/70 text-slate-900 shadow-sm"
-                  : "border-slate-200 bg-slate-50/50 text-slate-700 hover:border-slate-300"
+                  ? "border-lilas-forte bg-[#ede5f8]/70 text-tinta shadow-sm"
+                  : "border-linha bg-[#faf7fc]/50 text-tinta hover:border-linha"
               }`}
             >
-              <Store className="h-6 w-6 text-violet-600" />
+              <Store className="h-6 w-6 text-lilas-forte" />
               <div>
-                <p className="font-bold text-sm text-slate-900">Retirar na Loja</p>
-                <p className="text-xs text-slate-500">Grátis • Pronto em até 2 horas</p>
+                <p className="font-bold text-sm text-tinta">Retirar na Loja</p>
+                <p className="text-xs text-tinta-suave">Grátis • Pronto em até 2 horas</p>
               </div>
             </button>
 
@@ -444,28 +444,28 @@ export default function PaginaConfirmacao() {
               onClick={() => handleTipoEntregaChange("entrega")}
               className={`flex items-center gap-3 rounded-xl border p-4 text-left transition-all ${
                 tipoEntrega === "entrega"
-                  ? "border-violet-600 bg-violet-50/70 text-slate-900 shadow-sm"
-                  : "border-slate-200 bg-slate-50/50 text-slate-700 hover:border-slate-300"
+                  ? "border-lilas-forte bg-[#ede5f8]/70 text-tinta shadow-sm"
+                  : "border-linha bg-[#faf7fc]/50 text-tinta hover:border-linha"
               }`}
             >
-              <Truck className="h-6 w-6 text-violet-600" />
+              <Truck className="h-6 w-6 text-lilas-forte" />
               <div>
-                <p className="font-bold text-sm text-slate-900">Receber em Casa</p>
-                <p className="text-xs text-slate-500">Calculado por distância</p>
+                <p className="font-bold text-sm text-tinta">Receber em Casa</p>
+                <p className="text-xs text-tinta-suave">Calculado por distância</p>
               </div>
             </button>
           </div>
 
           {tipoEntrega === "entrega" && (
-            <div className="mt-5 pt-4 border-t border-slate-100 space-y-4">
-              <h3 className="flex items-center gap-2 font-bold text-sm text-slate-900">
-                <MapPin className="h-4 w-4 text-violet-600" /> Endereço de Entrega
+            <div className="mt-5 pt-4 border-t border-linha space-y-4">
+              <h3 className="flex items-center gap-2 font-bold text-sm text-tinta">
+                <MapPin className="h-4 w-4 text-lilas-forte" /> Endereço de Entrega
               </h3>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="relative">
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    CEP <span className="text-violet-600">*</span>
+                  <label className="block text-xs font-bold text-tinta mb-1">
+                    CEP <span className="text-lilas-forte">*</span>
                   </label>
                   <input
                     type="text"
@@ -473,25 +473,25 @@ export default function PaginaConfirmacao() {
                     maxLength={9}
                     value={endereco.cep}
                     onChange={handleCepChange}
-                    className={`w-full rounded-xl border bg-white p-2.5 text-sm text-slate-900 placeholder-slate-400 transition-colors outline-none ${
+                    className={`w-full rounded-xl border bg-white p-2.5 text-sm text-tinta placeholder-slate-400 transition-colors outline-none ${
                       errosCampos.cep
-                        ? "border-2 border-red-500 bg-red-50 focus:ring-1 focus:ring-red-500"
-                        : "border-slate-300 focus:border-violet-600"
+                        ? "border-2 border-red-500 bg-red-50 focus:ring-1 focus:ring-rosa"
+                        : "border-linha focus:border-lilas-forte"
                     }`}
                   />
                   {carregandoCep && (
-                    <Loader2 className="absolute right-3 top-8 h-4 w-4 animate-spin text-violet-600" />
+                    <Loader2 className="absolute right-3 top-8 h-4 w-4 animate-spin text-lilas-forte" />
                   )}
                   {errosCampos.cep && (
-                    <p className="mt-1 text-[11px] font-bold text-red-600 flex items-center gap-1">
+                    <p className="mt-1 text-[11px] font-bold text-rosa-forte flex items-center gap-1">
                       <AlertCircle className="h-3 w-3 inline" /> {errosCampos.cep}
                     </p>
                   )}
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Número <span className="text-violet-600">*</span>
+                  <label className="block text-xs font-bold text-tinta mb-1">
+                    Número <span className="text-lilas-forte">*</span>
                   </label>
                   <input
                     type="text"
@@ -503,14 +503,14 @@ export default function PaginaConfirmacao() {
                         setErrosCampos((prev) => ({ ...prev, numero: undefined }));
                       }
                     }}
-                    className={`w-full rounded-xl border bg-white p-2.5 text-sm text-slate-900 placeholder-slate-400 transition-colors outline-none ${
+                    className={`w-full rounded-xl border bg-white p-2.5 text-sm text-tinta placeholder-slate-400 transition-colors outline-none ${
                       errosCampos.numero
-                        ? "border-2 border-red-500 bg-red-50 focus:ring-1 focus:ring-red-500"
-                        : "border-slate-300 focus:border-violet-600"
+                        ? "border-2 border-red-500 bg-red-50 focus:ring-1 focus:ring-rosa"
+                        : "border-linha focus:border-lilas-forte"
                     }`}
                   />
                   {errosCampos.numero && (
-                    <p className="mt-1 text-[11px] font-bold text-red-600 flex items-center gap-1">
+                    <p className="mt-1 text-[11px] font-bold text-rosa-forte flex items-center gap-1">
                       <AlertCircle className="h-3 w-3 inline" /> {errosCampos.numero}
                     </p>
                   )}
@@ -518,19 +518,19 @@ export default function PaginaConfirmacao() {
               </div>
 
               {erroCep && (
-                <p className="text-xs text-red-600 font-medium">{erroCep}</p>
+                <p className="text-xs text-rosa-forte font-medium">{erroCep}</p>
               )}
 
               {endereco.rua && (
-                <div className="rounded-xl bg-violet-50 p-3 border border-violet-100 text-xs space-y-1 text-slate-700">
-                  <p><strong className="text-slate-900">Rua:</strong> {endereco.rua}</p>
-                  <p><strong className="text-slate-900">Bairro:</strong> {endereco.bairro}</p>
-                  <p><strong className="text-slate-900">Cidade/UF:</strong> {endereco.cidade} - {endereco.estado}</p>
+                <div className="rounded-xl bg-[#ede5f8] p-3 border border-lilas/40 text-xs space-y-1 text-tinta">
+                  <p><strong className="text-tinta">Rua:</strong> {endereco.rua}</p>
+                  <p><strong className="text-tinta">Bairro:</strong> {endereco.bairro}</p>
+                  <p><strong className="text-tinta">Cidade/UF:</strong> {endereco.cidade} - {endereco.estado}</p>
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label className="block text-xs font-bold text-tinta mb-1">
                   Complemento / Ponto de Referência (Opcional)
                 </label>
                 <input
@@ -538,7 +538,7 @@ export default function PaginaConfirmacao() {
                   placeholder="Ex: Apto 102, Bloco B"
                   value={endereco.complemento}
                   onChange={(e) => setEndereco({ ...endereco, complemento: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-violet-600 outline-none transition-colors"
+                  className="w-full rounded-xl border border-linha bg-white p-2.5 text-sm text-tinta placeholder-slate-400 focus:border-lilas-forte outline-none transition-colors"
                 />
               </div>
             </div>
@@ -546,15 +546,15 @@ export default function PaginaConfirmacao() {
         </section>
 
         {/* 3. RESUMO DO PAGAMENTO E BOTÃO */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3 shadow-sm">
-          <h2 className="font-display text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
+        <div className="rounded-2xl border border-linha bg-white p-5 space-y-3 shadow-sm">
+          <h2 className="font-display text-lg font-bold text-tinta border-b border-linha pb-2">
             3. Resumo do Pagamento
           </h2>
 
-          <div className="space-y-2 text-sm text-slate-600">
+          <div className="space-y-2 text-sm text-tinta-suave">
             <div className="flex justify-between items-center">
               <span>Subtotal dos produtos:</span>
-              <span className="text-slate-900 font-medium">{formatador.format(subtotalOriginal)}</span>
+              <span className="text-tinta font-medium">{formatador.format(subtotalOriginal)}</span>
             </div>
 
             {totalDesconto > 0 && (
@@ -570,22 +570,22 @@ export default function PaginaConfirmacao() {
               <span>Frete / Retirada:</span>
               <div className="flex items-center gap-2">
                 {calculandoFrete ? (
-                  <span className="flex items-center gap-1 text-xs text-violet-600 font-semibold">
+                  <span className="flex items-center gap-1 text-xs text-lilas-forte font-semibold">
                     <Loader2 className="h-3 w-3 animate-spin" /> Calculando...
                   </span>
                 ) : (
-                  <span className="text-slate-900 font-medium">
+                  <span className="text-tinta font-medium">
                     {valorFrete === 0 ? "Grátis" : formatador.format(valorFrete)}
                   </span>
                 )}
               </div>
             </div>
 
-            <div className="border-t border-slate-100 my-2" />
+            <div className="border-t border-linha my-2" />
 
-            <div className="flex justify-between font-display text-lg font-bold text-slate-900 pt-1">
+            <div className="flex justify-between font-display text-lg font-bold text-tinta pt-1">
               <span>Total Final:</span>
-              <span className="text-violet-600">{formatador.format(totalFinal)}</span>
+              <span className="text-lilas-forte">{formatador.format(totalFinal)}</span>
             </div>
           </div>
 
@@ -593,7 +593,7 @@ export default function PaginaConfirmacao() {
             type="button"
             onClick={handleIrParaPagamento}
             disabled={calculandoFrete || processandoPagamento}
-            className="w-full mt-4 flex items-center justify-center gap-2 rounded-xl bg-violet-600 py-3.5 font-display text-sm font-bold uppercase text-white shadow-lg shadow-violet-600/25 transition-all hover:bg-violet-700 hover:shadow-violet-600/40 hover:scale-[1.01] active:scale-95 disabled:opacity-50"
+            className="w-full mt-4 flex items-center justify-center gap-2 rounded-xl bg-lilas-forte py-3.5 font-display text-sm font-bold uppercase text-white shadow-lg shadow-violet-600/25 transition-all hover:bg-lilas-forte hover:shadow-violet-600/40 hover:scale-[1.01] active:scale-95 disabled:opacity-50"
           >
             {processandoPagamento ? (
               <>

@@ -66,7 +66,7 @@ function assertRedisConfigured() {
   }
 }
 
-async function redisCommand<T = unknown>(command: unknown[]): Promise<T> {
+export async function redisCommand<T = unknown>(command: unknown[]): Promise<T> {
   assertRedisConfigured();
 
   const response = await fetch(process.env.UPSTASH_REDIS_REST_URL!, {

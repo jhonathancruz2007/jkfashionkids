@@ -130,34 +130,34 @@ export default function EditarPerfil() {
 
   if (carregando) {
     return (
-      <div className="flex h-[60vh] items-center justify-center bg-neutral-50">
-        <Loader2 className="h-8 w-8 animate-spin text-rose-600" />
+      <div className="flex h-[60vh] items-center justify-center bg-[#faf7fc]">
+        <Loader2 className="h-8 w-8 animate-spin text-rosa-forte" />
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-neutral-50 py-10 font-sans text-neutral-800">
+    <div className="min-h-screen bg-[#faf7fc] py-10 font-sans text-tinta">
       <div className="mx-auto max-w-xl px-4">
         <Link
           href="/perfil"
-          className="mb-4 inline-flex items-center gap-2 text-xs font-semibold text-neutral-500 hover:text-rose-600 transition-colors"
+          className="mb-4 inline-flex items-center gap-2 text-xs font-semibold text-tinta-suave hover:text-rosa-forte transition-colors"
         >
           <ArrowLeft className="h-4 w-4" /> Voltar ao Perfil
         </Link>
 
-        <div className="space-y-6 rounded-3xl border border-neutral-200/80 bg-white p-7 shadow-sm">
+        <div className="space-y-6 rounded-3xl border border-linha/80 bg-white p-7 shadow-sm">
           <div>
-            <h1 className="flex items-center gap-2.5 text-xl font-extrabold text-neutral-900 tracking-tight">
-              <User className="h-6 w-6 text-rose-600" /> Editar Perfil
+            <h1 className="flex items-center gap-2.5 text-xl font-extrabold text-tinta tracking-tight">
+              <User className="h-6 w-6 text-rosa-forte" /> Editar Perfil
             </h1>
-            <p className="mt-1 text-xs text-neutral-500">
+            <p className="mt-1 text-xs text-tinta-suave">
               Atualize suas informações pessoais e endereço de entrega.
             </p>
           </div>
 
           {erro && (
-            <div className="rounded-2xl border border-red-200 bg-red-50 p-3.5 text-center text-xs font-semibold text-red-600 shadow-sm">
+            <div className="rounded-2xl border border-red-200 bg-red-50 p-3.5 text-center text-xs font-semibold text-rosa-forte shadow-sm">
               {erro}
             </div>
           )}
@@ -165,7 +165,7 @@ export default function EditarPerfil() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-bold text-neutral-700">
+                <label className="mb-1 block text-xs font-bold text-tinta">
                   Nome Completo
                 </label>
                 <input
@@ -174,11 +174,11 @@ export default function EditarPerfil() {
                   required
                   value={form.nome}
                   onChange={handleChange}
-                  className="w-full rounded-2xl border border-neutral-200 bg-neutral-50 p-3 text-sm text-neutral-900 placeholder-neutral-400 transition-all focus:border-rose-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-600/20"
+                  className="w-full rounded-2xl border border-linha bg-[#faf7fc] p-3 text-sm text-tinta placeholder-neutral-400 transition-all focus:border-rosa-forte focus:bg-white focus:outline-none focus:ring-2 focus:ring-rosa-forte/20"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-neutral-400">
+                <label className="mb-1 block text-xs font-bold text-tinta-suave">
                   E-mail
                 </label>
                 <input
@@ -186,13 +186,13 @@ export default function EditarPerfil() {
                   name="email"
                   disabled
                   value={form.email}
-                  className="w-full cursor-not-allowed rounded-2xl border border-neutral-200 bg-neutral-100 p-3 text-sm text-neutral-400"
+                  className="w-full cursor-not-allowed rounded-2xl border border-linha bg-[#f3eef8] p-3 text-sm text-tinta-suave"
                 />
               </div>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-bold text-neutral-700">
+              <label className="mb-1 block text-xs font-bold text-tinta">
                 Telefone / WhatsApp
               </label>
               <input
@@ -203,18 +203,18 @@ export default function EditarPerfil() {
                 placeholder="(00) 00000-0000"
                 value={form.telefone}
                 onChange={handleChange}
-                className="w-full rounded-2xl border border-neutral-200 bg-neutral-50 p-3 text-sm text-neutral-900 placeholder-neutral-400 transition-all focus:border-rose-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-600/20"
+                className="w-full rounded-2xl border border-linha bg-[#faf7fc] p-3 text-sm text-tinta placeholder-neutral-400 transition-all focus:border-rosa-forte focus:bg-white focus:outline-none focus:ring-2 focus:ring-rosa-forte/20"
               />
             </div>
 
-            <div className="border-t border-neutral-100 pt-5">
-              <h2 className="mb-3.5 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-neutral-500">
-                <MapPin className="h-4 w-4 text-rose-600" /> Endereço de Entrega
+            <div className="border-t border-linha pt-5">
+              <h2 className="mb-3.5 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-tinta-suave">
+                <MapPin className="h-4 w-4 text-rosa-forte" /> Endereço de Entrega
               </h2>
 
               <div className="mb-3.5 grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-neutral-700">
+                  <label className="mb-1 block text-xs font-bold text-tinta">
                     CEP
                   </label>
                   <input
@@ -225,11 +225,11 @@ export default function EditarPerfil() {
                     placeholder="00000-000"
                     value={form.cep}
                     onChange={handleChange}
-                    className="w-full rounded-2xl border border-neutral-200 bg-neutral-50 p-3 text-sm text-neutral-900 placeholder-neutral-400 transition-all focus:border-rose-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-600/20"
+                    className="w-full rounded-2xl border border-linha bg-[#faf7fc] p-3 text-sm text-tinta placeholder-neutral-400 transition-all focus:border-rosa-forte focus:bg-white focus:outline-none focus:ring-2 focus:ring-rosa-forte/20"
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-bold text-neutral-700">
+                  <label className="mb-1 block text-xs font-bold text-tinta">
                     Rua / Logradouro
                   </label>
                   <input
@@ -238,14 +238,14 @@ export default function EditarPerfil() {
                     required
                     value={form.rua}
                     onChange={handleChange}
-                    className="w-full rounded-2xl border border-neutral-200 bg-neutral-50 p-3 text-sm text-neutral-900 placeholder-neutral-400 transition-all focus:border-rose-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-600/20"
+                    className="w-full rounded-2xl border border-linha bg-[#faf7fc] p-3 text-sm text-tinta placeholder-neutral-400 transition-all focus:border-rosa-forte focus:bg-white focus:outline-none focus:ring-2 focus:ring-rosa-forte/20"
                   />
                 </div>
               </div>
 
               <div className="mb-3.5 grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-neutral-700">
+                  <label className="mb-1 block text-xs font-bold text-tinta">
                     Número
                   </label>
                   <input
@@ -254,11 +254,11 @@ export default function EditarPerfil() {
                     required
                     value={form.numero}
                     onChange={handleChange}
-                    className="w-full rounded-2xl border border-neutral-200 bg-neutral-50 p-3 text-sm text-neutral-900 placeholder-neutral-400 transition-all focus:border-rose-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-600/20"
+                    className="w-full rounded-2xl border border-linha bg-[#faf7fc] p-3 text-sm text-tinta placeholder-neutral-400 transition-all focus:border-rosa-forte focus:bg-white focus:outline-none focus:ring-2 focus:ring-rosa-forte/20"
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-bold text-neutral-700">
+                  <label className="mb-1 block text-xs font-bold text-tinta">
                     Bairro
                   </label>
                   <input
@@ -267,14 +267,14 @@ export default function EditarPerfil() {
                     required
                     value={form.bairro}
                     onChange={handleChange}
-                    className="w-full rounded-2xl border border-neutral-200 bg-neutral-50 p-3 text-sm text-neutral-900 placeholder-neutral-400 transition-all focus:border-rose-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-600/20"
+                    className="w-full rounded-2xl border border-linha bg-[#faf7fc] p-3 text-sm text-tinta placeholder-neutral-400 transition-all focus:border-rosa-forte focus:bg-white focus:outline-none focus:ring-2 focus:ring-rosa-forte/20"
                   />
                 </div>
               </div>
 
               <div className="mb-3.5 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-neutral-700">
+                  <label className="mb-1 block text-xs font-bold text-tinta">
                     Cidade
                   </label>
                   <input
@@ -283,11 +283,11 @@ export default function EditarPerfil() {
                     required
                     value={form.cidade}
                     onChange={handleChange}
-                    className="w-full rounded-2xl border border-neutral-200 bg-neutral-50 p-3 text-sm text-neutral-900 placeholder-neutral-400 transition-all focus:border-rose-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-600/20"
+                    className="w-full rounded-2xl border border-linha bg-[#faf7fc] p-3 text-sm text-tinta placeholder-neutral-400 transition-all focus:border-rosa-forte focus:bg-white focus:outline-none focus:ring-2 focus:ring-rosa-forte/20"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-neutral-700">
+                  <label className="mb-1 block text-xs font-bold text-tinta">
                     Estado (UF)
                   </label>
                   <input
@@ -298,13 +298,13 @@ export default function EditarPerfil() {
                     placeholder="SP"
                     value={form.estado}
                     onChange={handleChange}
-                    className="w-full rounded-2xl border border-neutral-200 bg-neutral-50 p-3 text-sm text-neutral-900 uppercase placeholder-neutral-400 transition-all focus:border-rose-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-600/20"
+                    className="w-full rounded-2xl border border-linha bg-[#faf7fc] p-3 text-sm text-tinta uppercase placeholder-neutral-400 transition-all focus:border-rosa-forte focus:bg-white focus:outline-none focus:ring-2 focus:ring-rosa-forte/20"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-bold text-neutral-700">
+                <label className="mb-1 block text-xs font-bold text-tinta">
                   Complemento (Opcional)
                 </label>
                 <input
@@ -313,7 +313,7 @@ export default function EditarPerfil() {
                   placeholder="Apt, Bloco, Casa..."
                   value={form.complemento}
                   onChange={handleChange}
-                  className="w-full rounded-2xl border border-neutral-200 bg-neutral-50 p-3 text-sm text-neutral-900 placeholder-neutral-400 transition-all focus:border-rose-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-600/20"
+                  className="w-full rounded-2xl border border-linha bg-[#faf7fc] p-3 text-sm text-tinta placeholder-neutral-400 transition-all focus:border-rosa-forte focus:bg-white focus:outline-none focus:ring-2 focus:ring-rosa-forte/20"
                 />
               </div>
             </div>
@@ -321,7 +321,7 @@ export default function EditarPerfil() {
             <button
               type="submit"
               disabled={salvando}
-              className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-rose-600 py-3.5 text-xs font-extrabold text-white shadow-sm transition-all hover:bg-rose-700 hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50 disabled:hover:scale-100 cursor-pointer"
+              className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-rosa-forte py-3.5 text-xs font-extrabold text-white shadow-sm transition-all hover:bg-[#b0164f] hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50 disabled:hover:scale-100 cursor-pointer"
             >
               {salvando ? (
                 <>

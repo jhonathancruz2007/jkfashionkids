@@ -30,8 +30,35 @@ import {
   Menu,
   Star,
   RefreshCw,
-  Palette
+  Palette,
+  ExternalLink,
+  TrendingUp,
+  Truck,
+  Bell,
+  ImageOff,
+  PackageX,
+  AlertCircle,
+  ChevronRight,
+  Clock,
+  Store,
+  BellOff,
 } from "lucide-react"
+import Logo from "@/components/Logo"
+import BotaoTema from "@/components/BotaoTema"
+import {
+  liberarSonsNoPrimeiroToque,
+  liberarSons,
+  tocarSomNovaVenda,
+  piscarTituloAba,
+  audioLiberado,
+  aoMudarAudio,
+  tocarQuandoPuder,
+  notificacoesPermitidas,
+  pedirPermissaoNotificacao,
+  notificarSistema,
+} from "@/lib/sons"
+import { flushSync } from "react-dom"
+import { formatarNomeProduto, imagemValida } from "@/lib/apresentacao"
 
 interface CategoriaItem {
   id?: string
@@ -86,6 +113,8 @@ interface ItemPedido {
   precoUnitario: number
   tamanho?: string
   cor?: string
+  tinyEstoqueErro?: string | null
+  tinyEstoqueLancadoEm?: string | null
   produto: {
     nome: string
     imagemUrl: string
@@ -97,11 +126,23 @@ interface Pedido {
   total: number
   status: "PENDENTE" | "PAGO" | "ENVIADO" | "ENTREGUE" | "CANCELADO" | string
   createdAt: string
+  metodoPagamento?: string | null
   cliente: {
     nome: string
     email: string
+    telefone?: string | null
   }
   itens: ItemPedido[]
+}
+
+type FiltroProduto = "todos" | "sem-foto" | "esgotados" | "estoque-baixo" | "sem-categoria" | "na-home"
+
+interface ResumoAdmin {
+  avisosPendentes: number
+  maisPedidosNoAviseMe: { produtoId: string; nome: string; pedidos: number }[]
+  tiny: { conectado: boolean; movimentosPendentes: number; itensComErro: number }
+  integracoes?: { tinyEstoqueAoVivo: boolean; tinyBaixaDeEstoque: boolean; infinitePay: boolean; emails: boolean; redis: boolean }
+  siteUrl?: string
 }
 
 interface ApiCategoria {
@@ -436,18 +477,149 @@ export default function PaginaDashboardAdmin() {
   const [atualizandoStatus, setAtualizandoStatus] = useState<string | null>(null)
   const [pedidoParaExcluir, setPedidoParaExcluir] = useState<Pedido | null>(null)
   const [deletandoPedido, setDeletandoPedido] = useState<boolean>(false)
+  const [filtroStatusPedido, setFiltroStatusPedido] = useState<string>("TODOS")
+  const [temaEscuro, setTemaEscuro] = useState<boolean>(false)
+  const [somAtivo, setSomAtivo] = useState<boolean>(true)
+  const [somLiberado, setSomLiberado] = useState<boolean>(true)
+  const [notificacoes, setNotificacoes] = useState<"ativas" | "pedir" | "bloqueadas" | "indisponivel">("indisponivel")
+  const vendasConhecidas = useRef<Set<string> | null>(null)
+  const somAtivoRef = useRef(true)
+
+  // ---------- Aviso sonoro de nova venda ----------
+  useEffect(() => {
+    try {
+      const salvo = localStorage.getItem("jk-admin-som")
+      const ativo = salvo !== "desligado"
+      setSomAtivo(ativo)
+      somAtivoRef.current = ativo
+    } catch {}
+    liberarSonsNoPrimeiroToque()
+    const pararDeObservar = aoMudarAudio(setSomLiberado)
+    if (typeof Notification !== "undefined") {
+      setNotificacoes(Notification.permission === "granted" ? "ativas" : Notification.permission === "denied" ? "bloqueadas" : "pedir")
+    }
+    return pararDeObservar
+  }, [])
+
+  useEffect(() => {
+    const ehVenda = (p: Pedido) => ["PAGO", "ENVIADO", "ENTREGUE"].includes(p.status)
+
+    const verificarVendas = async () => {
+      try {
+        const res = await fetch("/api/admin/pedidos", { cache: "no-store" })
+        if (!res.ok) return
+        const lista: Pedido[] = await res.json()
+        if (!Array.isArray(lista)) return
+        const pagos = lista.filter(ehVenda)
+
+        // Primeira leitura: só memoriza o que já existia (sem tocar)
+        if (!vendasConhecidas.current) {
+          vendasConhecidas.current = new Set(pagos.map((p) => p.id))
+          return
+        }
+
+        const novas = pagos.filter((p) => !vendasConhecidas.current!.has(p.id))
+        if (novas.length === 0) return
+        novas.forEach((p) => vendasConhecidas.current!.add(p.id))
+        setPedidos(lista)
+
+        const total = novas.reduce((acc, p) => acc + (p.total || 0), 0)
+        exibirToast(
+          novas.length === 1
+            ? `🎉 Nova venda! ${novas[0].cliente?.nome?.split(" ")[0] || "Cliente"} · ${formatarMoeda(total)}`
+            : `🎉 ${novas.length} novas vendas! ${formatarMoeda(total)}`,
+          "success",
+          10000
+        )
+        if (somAtivoRef.current) {
+          if (audioLiberado()) tocarSomNovaVenda()
+          else tocarQuandoPuder(tocarSomNovaVenda) // toca quando alguém clicar no painel
+        }
+        if (document.visibilityState !== "visible" || !audioLiberado()) {
+          notificarSistema(
+            novas.length === 1 ? "💰 Nova venda!" : `💰 ${novas.length} novas vendas!`,
+            `${novas[0].cliente?.nome || "Cliente"} · ${formatarMoeda(total)}`
+          )
+        }
+        piscarTituloAba(novas.length === 1 ? "NOVA VENDA!" : `${novas.length} NOVAS VENDAS!`)
+      } catch {
+        // sem conexão: tenta de novo na próxima rodada
+      }
+    }
+
+    verificarVendas()
+    const intervalo = setInterval(verificarVendas, 20000)
+    return () => clearInterval(intervalo)
+  }, [])
+
+  const alternarSom = () => {
+    const novo = !somAtivo
+    setSomAtivo(novo)
+    somAtivoRef.current = novo
+    try {
+      localStorage.setItem("jk-admin-som", novo ? "ligado" : "desligado")
+    } catch {}
+    if (novo) {
+      liberarSons()
+      tocarSomNovaVenda() // amostra do som
+    }
+  }
+
+  // Tema do painel: lembra a escolha; na primeira vez segue o sistema
+  useEffect(() => {
+    try {
+      const salvo = localStorage.getItem("jk-admin-tema")
+      setTemaEscuro(salvo ? salvo === "escuro" : window.matchMedia("(prefers-color-scheme: dark)").matches)
+    } catch {
+      // sem localStorage: fica no claro
+    }
+  }, [])
+
+  const alternarTema = (e?: React.MouseEvent<HTMLElement>) => {
+    const novo = !temaEscuro
+    const aplicar = () => {
+      setTemaEscuro(novo)
+      try {
+        localStorage.setItem("jk-admin-tema", novo ? "escuro" : "claro")
+      } catch {}
+    }
+
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown }
+    const semAnimacao = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    if (!doc.startViewTransition || semAnimacao) {
+      aplicar()
+      return
+    }
+
+    // O círculo nasce no centro do botão clicado e cresce até cobrir a tela
+    const alvo = e?.currentTarget?.getBoundingClientRect()
+    const x = alvo ? alvo.left + alvo.width / 2 : window.innerWidth / 2
+    const y = alvo ? alvo.top + alvo.height / 2 : window.innerHeight / 2
+    const raio = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))
+    const raiz = document.documentElement.style
+    raiz.setProperty("--tema-x", `${x}px`)
+    raiz.setProperty("--tema-y", `${y}px`)
+    raiz.setProperty("--tema-raio", `${raio}px`)
+
+    doc.startViewTransition(() => flushSync(aplicar))
+  }
+  const [filtroProduto, setFiltroProduto] = useState<FiltroProduto>("todos")
+  const [resumo, setResumo] = useState<ResumoAdmin | null>(null)
 
   // ESTADOS MINHA CONTA & CONFIG
-  const [nomeAdmin, setNomeAdmin] = useState<string>("Administrador")
-  const [emailAdmin, setEmailAdmin] = useState<string>("admin@seusite.com")
+  const [nomeAdmin, setNomeAdmin] = useState<string>("")
+  const [emailAdmin, setEmailAdmin] = useState<string>("")
+  const [senhaAtual, setSenhaAtual] = useState<string>("")
+  const [novaSenha, setNovaSenha] = useState<string>("")
+  const [salvandoConta, setSalvandoConta] = useState<boolean>(false)
   const [nomeLoja, setNomeLoja] = useState<string>("JKfashion Kids")
 
   // NOTIFICAÇÕES TOAST LOCAIS
   const [toastMessage, setToastMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
-  const exibirToast = (text: string, type: 'success' | 'error' = 'success') => {
+  const exibirToast = (text: string, type: 'success' | 'error' = 'success', duracaoMs = 4000) => {
     setToastMessage({ text, type })
-    setTimeout(() => setToastMessage(null), 4000)
+    setTimeout(() => setToastMessage((atual) => (atual?.text === text ? null : atual)), duracaoMs)
   }
 
   // ============================================================
@@ -1485,7 +1657,27 @@ export default function PaginaDashboardAdmin() {
     if (abaAtiva === "produtos" || abaAtiva === "geral") carregarProdutos()
     if (abaAtiva === "clientes" || abaAtiva === "geral") carregarClientes()
     if (abaAtiva === "pedidos" || abaAtiva === "geral") carregarPedidos()
+    if (abaAtiva === "geral" || abaAtiva === "config") carregarResumo()
   }, [abaAtiva])
+
+  useEffect(() => {
+    fetch("/api/admin/conta")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.nome) setNomeAdmin(d.nome)
+        if (d?.email) setEmailAdmin(d.email)
+      })
+      .catch(() => undefined)
+  }, [])
+
+  const carregarResumo = async () => {
+    try {
+      const res = await fetch("/api/admin/resumo")
+      if (res.ok) setResumo(await res.json())
+    } catch (e) {
+      console.error("Erro ao carregar resumo:", e)
+    }
+  }
 
   const handleMudarAba = (aba: typeof abaAtiva) => {
     setAbaAtiva(aba)
@@ -1870,18 +2062,79 @@ export default function PaginaDashboardAdmin() {
     }
   }
 
-  const produtosFiltrados = produtos.filter((p) => (p.nome || "").toLowerCase().includes(buscaProduto.toLowerCase()))
+  // ---------- Indicadores e filtros rápidos ----------
+  const temFoto = (p: Produto) => [p.imagemUrl, ...(p.imagens || [])].some(imagemValida)
+  const estoqueDe = (p: Produto) => Number(p.estoque) || 0
+  const semCategoria = (p: Produto) => {
+    const cat =
+      p.categoriaNome ||
+      (typeof p.categoria === "object" && p.categoria !== null ? p.categoria.nome || p.categoria.label || p.categoria.value : p.categoria) ||
+      p.categoriaId
+    return !cat || /sem categoria/i.test(String(cat))
+  }
+  const naHome = (p: Produto) => ["HOME_DESTAQUE", "HOME_NOVIDADES", "HOME_PROMOCOES"].includes(p.localCard || "")
+
+  const contagemProdutos: Record<FiltroProduto, number> = {
+    todos: produtos.length,
+    "sem-foto": produtos.filter((p) => !temFoto(p)).length,
+    esgotados: produtos.filter((p) => estoqueDe(p) <= 0).length,
+    "estoque-baixo": produtos.filter((p) => estoqueDe(p) > 0 && estoqueDe(p) <= 3).length,
+    "sem-categoria": produtos.filter(semCategoria).length,
+    "na-home": produtos.filter(naHome).length,
+  }
+
+  const produtosFiltrados = produtos.filter((p) => {
+    const termo = buscaProduto.trim().toLowerCase()
+    if (termo && !(p.nome || "").toLowerCase().includes(termo) && !String(p.id).includes(termo)) return false
+    switch (filtroProduto) {
+      case "sem-foto": return !temFoto(p)
+      case "esgotados": return estoqueDe(p) <= 0
+      case "estoque-baixo": return estoqueDe(p) > 0 && estoqueDe(p) <= 3
+      case "sem-categoria": return semCategoria(p)
+      case "na-home": return naHome(p)
+      default: return true
+    }
+  })
   const clientesFiltrados = clientes.filter(
     (c) => (c.nome || "").toLowerCase().includes(buscaCliente.toLowerCase()) || (c.email || "").toLowerCase().includes(buscaCliente.toLowerCase())
   )
-  const pedidosFiltrados = pedidos.filter(
-    (p) =>
-      p.id.toLowerCase().includes(buscaPedido.toLowerCase()) ||
-      (p.cliente?.nome || "").toLowerCase().includes(buscaPedido.toLowerCase()) ||
-      (p.cliente?.email || "").toLowerCase().includes(buscaPedido.toLowerCase())
-  )
+  const contagemStatus: Record<string, number> = { TODOS: pedidos.length }
+  for (const p of pedidos) contagemStatus[p.status] = (contagemStatus[p.status] || 0) + 1
 
-  const totalVendas = pedidos.reduce((acc, p) => acc + (p.total || 0), 0)
+  const pedidosFiltrados = pedidos.filter((p) => {
+    if (filtroStatusPedido !== "TODOS" && p.status !== filtroStatusPedido) return false
+    const termo = buscaPedido.trim().toLowerCase()
+    if (!termo) return true
+    return (
+      p.id.toLowerCase().includes(termo) ||
+      (p.cliente?.nome || "").toLowerCase().includes(termo) ||
+      (p.cliente?.email || "").toLowerCase().includes(termo)
+    )
+  })
+
+  // Venda = pedido que já teve o pagamento confirmado
+  const pedidosPagos = pedidos.filter((p) => ["PAGO", "ENVIADO", "ENTREGUE"].includes(p.status))
+  const totalVendas = pedidosPagos.reduce((acc, p) => acc + (p.total || 0), 0)
+  const agora = new Date()
+  const pagosNoMes = pedidosPagos.filter((p) => {
+    const d = new Date(p.createdAt)
+    return d.getMonth() === agora.getMonth() && d.getFullYear() === agora.getFullYear()
+  })
+  const vendasMes = pagosNoMes.reduce((acc, p) => acc + (p.total || 0), 0)
+  const ticketMedio = pedidosPagos.length > 0 ? totalVendas / pedidosPagos.length : 0
+  const pedidosParaEnviar = pedidos.filter((p) => p.status === "PAGO")
+  const pedidosComErroTiny = pedidos.filter((p) => (p.itens || []).some((i) => i.tinyEstoqueErro))
+
+  // Mais vendidos (pelos pedidos pagos)
+  const maisVendidos = Object.values(
+    pedidosPagos.flatMap((p) => p.itens || []).reduce<Record<string, { nome: string; qtd: number }>>((acc, i) => {
+      const nome = i.produto?.nome || "Produto"
+      acc[nome] = { nome, qtd: (acc[nome]?.qtd || 0) + (Number(i.quantidade) || 0) }
+      return acc
+    }, {})
+  )
+    .sort((a, b) => b.qtd - a.qtd)
+    .slice(0, 5)
 
   const obterLabelCategoria = (prod: Produto) => {
     let catVal = ""
@@ -1905,555 +2158,709 @@ export default function PaginaDashboardAdmin() {
     return enc ? enc.label : catLabel || catVal || "Sem Categoria"
   }
 
+  const ABAS: { id: typeof abaAtiva; rotulo: string; icone: any; contador?: number }[] = [
+    { id: "geral", rotulo: "Visão geral", icone: LayoutDashboard },
+    { id: "pedidos", rotulo: "Pedidos", icone: ShoppingBag, contador: pedidosParaEnviar.length },
+    { id: "produtos", rotulo: "Produtos", icone: Package },
+    { id: "clientes", rotulo: "Clientes", icone: Users },
+    { id: "config", rotulo: "Configurações", icone: Settings },
+    { id: "conta", rotulo: "Minha conta", icone: UserCheck },
+  ]
+
+  const STATUS_PEDIDO: Record<string, { rotulo: string; classe: string }> = {
+    PENDENTE: { rotulo: "Aguardando pagamento", classe: "bg-amber-50 escuro:bg-amber-500/15 text-amber-800 escuro:text-amber-300 border-amber-200 escuro:border-amber-500/30" },
+    PAGO: { rotulo: "Pago · separar e enviar", classe: "bg-emerald-50 escuro:bg-emerald-500/15 text-emerald-800 escuro:text-emerald-300 border-emerald-200 escuro:border-emerald-500/30" },
+    ENVIADO: { rotulo: "Enviado", classe: "bg-sky-50 escuro:bg-sky-500/15 text-sky-800 escuro:text-sky-300 border-sky-200 escuro:border-sky-500/30" },
+    ENTREGUE: { rotulo: "Entregue", classe: "bg-violet-50 escuro:bg-violet-500/15 text-violet-800 escuro:text-violet-300 border-violet-200 escuro:border-violet-500/30" },
+    CANCELADO: { rotulo: "Cancelado", classe: "bg-rose-50 escuro:bg-rose-500/15 text-rose-800 escuro:text-rose-300 border-rose-200 escuro:border-rose-500/30" },
+  }
+
+  const linkWhatsApp = (telefone?: string | null, texto = "") => {
+    const numero = String(telefone || "").replace(/\D/g, "")
+    if (numero.length < 10) return null
+    const completo = numero.startsWith("55") ? numero : `55${numero}`
+    return `https://wa.me/${completo}${texto ? `?text=${encodeURIComponent(texto)}` : ""}`
+  }
+
+  const cartao = "rounded-3xl border border-linha escuro:border-[#372f47] bg-white escuro:bg-[#1c1828]"
+  const botaoContorno =
+    "inline-flex items-center justify-center gap-2 rounded-full border border-linha escuro:border-[#372f47] bg-white escuro:bg-[#1c1828] px-4 py-2.5 text-sm font-semibold text-tinta escuro:text-[#f1ecf8] transition hover:border-rosa hover:text-rosa-forte escuro:hover:text-[#ff7fae] disabled:opacity-50"
+
   return (
-    <div className="fixed inset-0 z-[999] flex flex-col md:flex-row bg-slate-950 text-slate-100 font-sans w-screen h-screen overflow-hidden">
-      
-      {/* TOAST FEEDBACK NOTIFICATION */}
+    <div style={{ colorScheme: temaEscuro ? "dark" : "light" }} className={`${temaEscuro ? "tema-escuro " : ""}fixed inset-0 z-[999] flex h-screen w-screen flex-col overflow-hidden bg-[#faf7fc] escuro:bg-[#120f1a] font-sans text-tinta escuro:text-[#f1ecf8] md:flex-row`}>
+
+      {/* TOAST */}
       {toastMessage && (
-        <div className={`fixed top-5 right-5 z-[200] flex items-center gap-2 px-4 py-3 rounded-xl bg-slate-900 border text-xs font-bold shadow-2xl animate-in slide-in-from-top-3 duration-200 ${
-          toastMessage.type === 'error' 
-            ? 'border-rose-500/30 text-rose-400' 
-            : 'border-emerald-500/30 text-emerald-400'
-        }`}>
-          {toastMessage.type === 'error' ? <AlertTriangle className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />}
+        <div
+          role="status"
+          className={`fixed right-5 top-5 z-[200] flex items-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold text-white shadow-2xl animate-surgir ${
+            toastMessage.type === "error" ? "bg-[#a3123f]" : "bg-[#1f7a4d]"
+          }`}
+        >
+          {toastMessage.type === "error" ? <AlertTriangle className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />}
           <span>{toastMessage.text}</span>
         </div>
       )}
 
-      {/* HEADER MOBILE */}
-      <header className="md:hidden flex items-center justify-between p-4 bg-slate-900 border-b border-slate-800 shrink-0 z-30">
+      {/* TOPO (celular) */}
+      <header className="z-30 flex shrink-0 items-center justify-between border-b border-linha escuro:border-[#372f47] bg-white escuro:bg-[#1c1828] px-4 py-3 md:hidden">
         <div className="flex items-center gap-2">
-          <div className="h-8 w-8 rounded-xl bg-rose-600 flex items-center justify-center font-bold text-white shadow-lg shadow-rose-600/20">
-            <ShieldCheck className="h-4 w-4" />
-          </div>
-          <div>
-            <span className="font-bold text-sm text-white block leading-none">Admin Hub</span>
-            <span className="text-[9px] text-slate-400 font-medium">Gestão Interna</span>
-          </div>
+          <Logo tamanho="sm" />
+          <span className="rounded-full bg-tinta escuro:bg-rosa-forte px-2 py-0.5 text-[10px] font-bold text-white">Admin</span>
         </div>
+        <div className="flex items-center gap-2">
+        <button
+                type="button"
+                onClick={alternarSom}
+                aria-pressed={somAtivo}
+                aria-label={somAtivo ? "Desligar som de nova venda" : "Ligar som de nova venda"}
+                title={somAtivo ? "Som de nova venda: ligado" : "Som de nova venda: desligado"}
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition active:scale-90  ${
+                  temaEscuro ? "border-[#372f47] bg-[#2a2438]" : "border-linha bg-[#faf7fc]"
+                } ${somAtivo ? (temaEscuro ? "text-[#ffd54f]" : "text-rosa-forte") : "text-tinta-suave escuro:text-[#b6adc8]"}`}
+              >
+                {somAtivo ? <Bell className="h-5 w-5" /> : <BellOff className="h-5 w-5" />}
+              </button>
+        <BotaoTema escuro={temaEscuro} onAlternar={alternarTema} />
         <button
           type="button"
           onClick={() => setSidebarAberta(!sidebarAberta)}
-          className="p-2 text-slate-400 hover:text-white rounded-lg bg-slate-950 border border-slate-800"
+          className="rounded-full border border-linha escuro:border-[#372f47] p-2 text-tinta escuro:text-[#f1ecf8]"
+          aria-label="Abrir menu"
         >
           {sidebarAberta ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
+        </div>
       </header>
 
-      {/* BACKDROP MOBILE DA SIDEBAR */}
       {sidebarAberta && (
-        <div 
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 md:hidden"
-          onClick={() => setSidebarAberta(false)}
-        />
+        <div className="fixed inset-0 z-40 bg-tinta/40 escuro:bg-rosa-forte/40 backdrop-blur-sm md:hidden" onClick={() => setSidebarAberta(false)} />
       )}
 
-      {/* SIDEBAR RESPONSIVA */}
-      <aside className={`
-        fixed md:relative inset-y-0 left-0 z-50 md:z-auto
-        w-64 border-r border-slate-800 bg-slate-900 p-6 flex flex-col justify-between shrink-0 h-full overflow-y-auto
-        transition-transform duration-300 ease-in-out
-        ${sidebarAberta ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
-      `}>
-        <div className="space-y-8">
-          <div className="hidden md:flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-rose-600 flex items-center justify-center font-bold text-white shadow-lg shadow-rose-600/20">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <div>
-              <span className="font-bold text-base text-white block leading-none">Admin Hub</span>
-              <span className="text-[10px] text-slate-400 font-medium">Gestão Interna</span>
+      {/* MENU LATERAL */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 flex h-full w-64 shrink-0 flex-col justify-between overflow-y-auto border-r border-linha escuro:border-[#372f47] bg-white escuro:bg-[#1c1828] p-5 transition-transform duration-300 md:relative md:z-auto ${
+          sidebarAberta ? "translate-x-0" : "-translate-x-full md:translate-x-0"
+        }`}
+      >
+        <div className="space-y-7">
+          <div className="hidden space-y-1.5 md:block">
+            <Logo tamanho="md" />
+            <div className="flex items-center justify-between gap-2">
+              <p className="pl-0.5 text-xs font-semibold text-tinta-suave escuro:text-[#b6adc8]">Painel da loja</p>
+              <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={alternarSom}
+                aria-pressed={somAtivo}
+                aria-label={somAtivo ? "Desligar som de nova venda" : "Ligar som de nova venda"}
+                title={somAtivo ? "Som de nova venda: ligado" : "Som de nova venda: desligado"}
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition active:scale-90  ${
+                  temaEscuro ? "border-[#372f47] bg-[#2a2438]" : "border-linha bg-[#faf7fc]"
+                } ${somAtivo ? (temaEscuro ? "text-[#ffd54f]" : "text-rosa-forte") : "text-tinta-suave escuro:text-[#b6adc8]"}`}
+              >
+                {somAtivo ? <Bell className="h-5 w-5" /> : <BellOff className="h-5 w-5" />}
+              </button>
+              <BotaoTema escuro={temaEscuro} onAlternar={alternarTema} />
+              </div>
             </div>
           </div>
 
-          <nav className="space-y-1.5">
-            <button
-              type="button"
-              onClick={() => handleMudarAba("geral")}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-all ${
-                abaAtiva === "geral" ? "bg-rose-600 text-white font-semibold shadow-lg shadow-rose-600/20" : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
-              }`}
-            >
-              <LayoutDashboard className="h-4 w-4" /> Visão Geral
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleMudarAba("produtos")}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-all ${
-                abaAtiva === "produtos" ? "bg-rose-600 text-white font-semibold shadow-lg shadow-rose-600/20" : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
-              }`}
-            >
-              <Package className="h-4 w-4" /> Produtos
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleMudarAba("pedidos")}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-all ${
-                abaAtiva === "pedidos" ? "bg-rose-600 text-white font-semibold shadow-lg shadow-rose-600/20" : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
-              }`}
-            >
-              <ShoppingBag className="h-4 w-4" /> Pedidos
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleMudarAba("clientes")}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-all ${
-                abaAtiva === "clientes" ? "bg-rose-600 text-white font-semibold shadow-lg shadow-rose-600/20" : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
-              }`}
-            >
-              <Users className="h-4 w-4" /> Clientes
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleMudarAba("conta")}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-all ${
-                abaAtiva === "conta" ? "bg-rose-600 text-white font-semibold shadow-lg shadow-rose-600/20" : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
-              }`}
-            >
-              <UserCheck className="h-4 w-4" /> Minha Conta
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleMudarAba("config")}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium text-sm transition-all ${
-                abaAtiva === "config" ? "bg-rose-600 text-white font-semibold shadow-lg shadow-rose-600/20" : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
-              }`}
-            >
-              <Settings className="h-4 w-4" /> Configurações
-            </button>
+          <nav className="space-y-1" aria-label="Seções do painel">
+            {ABAS.map(({ id, rotulo, icone: Icone, contador }) => {
+              const ativa = abaAtiva === id
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  data-aba={id}
+                  onClick={() => handleMudarAba(id)}
+                  aria-current={ativa ? "page" : undefined}
+                  className={`flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold transition ${
+                    ativa ? "bg-tinta escuro:bg-rosa-forte text-white shadow-md" : "text-tinta-suave escuro:text-[#b6adc8] hover:bg-[#fdf0f6] escuro:hover:bg-[#3a1d2c] hover:text-rosa-forte escuro:hover:text-[#ff7fae]"
+                  }`}
+                >
+                  <Icone className="h-[18px] w-[18px]" />
+                  <span className="flex-1 text-left">{rotulo}</span>
+                  {contador ? (
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-black ${ativa ? "bg-rosa text-tinta escuro:text-[#f1ecf8]" : "bg-rosa-forte text-white"}`}>
+                      {contador}
+                    </span>
+                  ) : null}
+                </button>
+              )
+            })}
           </nav>
         </div>
 
-        <button
-          type="button"
-          onClick={handleLogout}
-          disabled={saindo}
-          className="flex items-center justify-center gap-3 w-full px-4 py-3 rounded-xl border border-rose-500/20 bg-rose-500/10 text-rose-400 hover:bg-rose-600 hover:text-white transition-all text-sm font-bold disabled:opacity-50 mt-6"
-        >
-          {saindo ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
-          Sair do Admin
-        </button>
+        <div className="space-y-2 pt-6">
+          <a href="/" target="_blank" rel="noopener noreferrer" className={`${botaoContorno} w-full`}>
+            <Store className="h-4 w-4" /> Ver a loja <ExternalLink className="h-3.5 w-3.5 opacity-60" />
+          </a>
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={saindo}
+            className="flex w-full items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold text-tinta-suave escuro:text-[#b6adc8] transition hover:bg-[#fdf0f6] escuro:hover:bg-[#3a1d2c] hover:text-rosa-forte escuro:hover:text-[#ff7fae] disabled:opacity-50"
+          >
+            {saindo ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
+            Sair
+          </button>
+        </div>
       </aside>
 
-      {/* ÁREA DE CONTEÚDO PRINCIPAL */}
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto h-full">
+      {/* CONTEÚDO */}
+      <main className="h-full flex-1 overflow-y-auto p-4 md:p-8">
 
-        {/* ABA: VISÃO GERAL */}
+        {/* Avisos de som e notificação de vendas */}
+        {((somAtivo && !somLiberado) || notificacoes === "pedir") && (
+          <div className="mx-auto mb-5 flex max-w-6xl flex-col gap-2 sm:flex-row">
+            {somAtivo && !somLiberado && (
+              <button
+                type="button"
+                onClick={() => {
+                  liberarSons()
+                  setTimeout(() => {
+                    if (audioLiberado()) tocarSomNovaVenda()
+                  }, 120)
+                }}
+                className="flex flex-1 items-center gap-3 rounded-2xl border border-amber-200 escuro:border-amber-500/30 bg-amber-50 escuro:bg-amber-500/15 px-4 py-3 text-left text-sm font-semibold text-amber-900 escuro:text-amber-200 transition hover:brightness-95"
+              >
+                <BellOff className="h-5 w-5 shrink-0" />
+                <span className="flex-1">Som das vendas pausado pelo navegador. <u>Clique aqui para ativar</u> (toca um teste).</span>
+              </button>
+            )}
+            {notificacoes === "pedir" && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const ok = await pedirPermissaoNotificacao()
+                  setNotificacoes(ok ? "ativas" : notificacoesPermitidas() ? "ativas" : "bloqueadas")
+                  if (ok) notificarSistema("✅ Avisos de venda ativados", "Você será avisado aqui mesmo com o painel minimizado.")
+                }}
+                className="flex flex-1 items-center gap-3 rounded-2xl border border-linha escuro:border-[#372f47] bg-white escuro:bg-[#1c1828] px-4 py-3 text-left text-sm font-semibold transition hover:border-rosa"
+              >
+                <Bell className="h-5 w-5 shrink-0 text-rosa-forte escuro:text-[#ff7fae]" />
+                <span className="flex-1">Receber vendas como <u>notificação do Windows</u> (funciona com o painel minimizado)</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* ===================== VISÃO GERAL ===================== */}
         {abaAtiva === "geral" && (
-          <div className="space-y-6 md:space-y-8 max-w-6xl">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="mx-auto max-w-6xl space-y-6">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div>
-                <h1 className="text-xl md:text-2xl font-bold text-white">Visão Geral</h1>
-                <p className="text-xs text-slate-400 mt-1">Acompanhe as estatísticas principais da loja.</p>
+                <h1 className="text-2xl font-bold md:text-3xl">
+                  Olá, {String(nomeAdmin || "Admin").split(" ")[0]}! 👋
+                </h1>
+                <p className="mt-1 text-sm text-tinta-suave escuro:text-[#b6adc8]">
+                  {agora.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })} · resumo da loja
+                </p>
               </div>
-              
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleSincronizarTiny}
-                  disabled={sincronizandoTiny}
-                  className="px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:border-slate-700 transition-colors flex items-center gap-2 text-xs font-semibold disabled:opacity-50 shrink-0"
-                >
-                  {sincronizandoTiny ? <Loader2 className="h-3.5 w-3.5 animate-spin text-rose-500" /> : <RefreshCw className="h-3.5 w-3.5 text-rose-500" />}
-                  <span>{sincronizandoTiny ? "Sincronizando Tiny..." : "Sincronizar Estoque + Novos Produtos (V3)"}</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" onClick={handleSincronizarTiny} disabled={sincronizandoTiny} className={botaoContorno}>
+                  {sincronizandoTiny ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4 text-rosa-forte escuro:text-[#ff7fae]" />}
+                  {sincronizandoTiny ? "Sincronizando…" : "Sincronizar com o Tiny"}
                 </button>
-
                 <button
                   type="button"
                   onClick={() => {
                     carregarProdutos()
                     carregarClientes()
                     carregarPedidos()
+                    carregarResumo()
                     exibirToast("Dados atualizados!")
                   }}
-                  className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:border-slate-700 transition-colors flex items-center gap-2 text-xs font-semibold"
+                  className={botaoContorno}
                   title="Atualizar dados"
                 >
-                  <RefreshCw className="h-3.5 w-3.5" />
+                  <RefreshCw className="h-4 w-4" /> Atualizar
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
-              <div className="bg-slate-900 border border-slate-800 p-4 md:p-6 rounded-2xl">
-                <span className="text-xs font-semibold text-slate-400 uppercase">Vendas Totais</span>
-                <p className="text-xl md:text-2xl font-bold text-emerald-400 mt-2">
-                  {formatarMoeda(totalVendas)}
-                </p>
-              </div>
-              <div className="bg-slate-900 border border-slate-800 p-4 md:p-6 rounded-2xl">
-                <span className="text-xs font-semibold text-slate-400 uppercase">Total de Pedidos</span>
-                <p className="text-xl md:text-2xl font-bold text-white mt-2">{pedidos.length}</p>
-              </div>
-              <div className="bg-slate-900 border border-slate-800 p-4 md:p-6 rounded-2xl">
-                <span className="text-xs font-semibold text-slate-400 uppercase">Produtos Cadastrados</span>
-                <p className="text-xl md:text-2xl font-bold text-white mt-2">{produtos.length}</p>
-              </div>
-              <div className="bg-slate-900 border border-slate-800 p-4 md:p-6 rounded-2xl">
-                <span className="text-xs font-semibold text-slate-400 uppercase">Clientes</span>
-                <p className="text-xl md:text-2xl font-bold text-white mt-2">{clientes.length}</p>
-              </div>
+            {/* Números principais */}
+            <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
+              {[
+                { rotulo: "Vendas no mês", valor: formatarMoeda(vendasMes), detalhe: `${pagosNoMes.length} pedido(s) pago(s)`, icone: TrendingUp, cor: "bg-[#e3f4e4] escuro:bg-[#15301c] text-[#2e7d32]" },
+                { rotulo: "Para enviar", valor: String(pedidosParaEnviar.length), detalhe: "pedidos pagos aguardando envio", icone: Truck, cor: "bg-[#fde4ee] escuro:bg-[#3d1b2d] text-rosa-forte escuro:text-[#ff7fae]", acao: () => { setFiltroStatusPedido("PAGO"); handleMudarAba("pedidos") } },
+                { rotulo: "Ticket médio", valor: formatarMoeda(ticketMedio), detalhe: `vendas totais ${formatarMoeda(totalVendas)}`, icone: ShoppingBag, cor: "bg-[#ede5f8] escuro:bg-[#2c2342] text-lilas-forte escuro:text-[#c9b0ff]" },
+                { rotulo: "Clientes", valor: String(clientes.length), detalhe: "cadastrados na loja", icone: Users, cor: "bg-[#dff3fd] escuro:bg-[#142a3b] text-ceu-forte escuro:text-[#86d0f7]" },
+              ].map((c) => (
+                <button
+                  key={c.rotulo}
+                  type="button"
+                  onClick={c.acao}
+                  disabled={!c.acao}
+                  className={`${cartao} p-4 text-left transition md:p-5 ${c.acao ? "hover:-translate-y-0.5 hover:shadow-md" : "cursor-default"}`}
+                >
+                  <span className={`mb-3 flex h-10 w-10 items-center justify-center rounded-2xl ${c.cor}`}>
+                    <c.icone className="h-5 w-5" />
+                  </span>
+                  <span className="block text-xs font-semibold text-tinta-suave escuro:text-[#b6adc8]">{c.rotulo}</span>
+                  <span className="mt-0.5 block text-xl font-extrabold md:text-2xl">{c.valor}</span>
+                  <span className="mt-1 block text-[11px] text-tinta-suave escuro:text-[#b6adc8]">{c.detalhe}</span>
+                </button>
+              ))}
             </div>
+
+            <div className="grid gap-4 lg:grid-cols-[1.25fr_1fr]">
+              {/* Precisa de atenção */}
+              <section className={`${cartao} p-5 md:p-6`}>
+                <h2 className="mb-4 flex items-center gap-2 text-lg font-bold">
+                  <AlertCircle className="h-5 w-5 text-rosa-forte escuro:text-[#ff7fae]" /> Precisa de atenção
+                </h2>
+                <ul className="space-y-2">
+                  {[
+                    { n: pedidosParaEnviar.length, texto: "pedido(s) pago(s) para separar e enviar", icone: Truck, ir: () => { setFiltroStatusPedido("PAGO"); handleMudarAba("pedidos") } },
+                    { n: contagemProdutos["sem-foto"], texto: "produto(s) sem foto na loja", icone: ImageOff, ir: () => { setFiltroProduto("sem-foto"); handleMudarAba("produtos") } },
+                    { n: contagemProdutos.esgotados, texto: "produto(s) esgotado(s)", icone: PackageX, ir: () => { setFiltroProduto("esgotados"); handleMudarAba("produtos") } },
+                    { n: contagemProdutos["estoque-baixo"], texto: "produto(s) com 3 unidades ou menos", icone: Package, ir: () => { setFiltroProduto("estoque-baixo"); handleMudarAba("produtos") } },
+                    { n: contagemProdutos["sem-categoria"], texto: "produto(s) sem categoria", icone: Tag, ir: () => { setFiltroProduto("sem-categoria"); handleMudarAba("produtos") } },
+                    { n: (resumo?.tiny.movimentosPendentes || 0) + pedidosComErroTiny.length, texto: "baixa(s) de estoque com falha no Tiny", icone: AlertTriangle, ir: () => handleMudarAba("pedidos") },
+                    { n: resumo?.avisosPendentes || 0, texto: "cliente(s) esperando o Avise-me", icone: Bell },
+                  ]
+                    .filter((i) => i.n > 0)
+                    .map((i) => (
+                      <li key={i.texto}>
+                        <button
+                          type="button"
+                          onClick={i.ir}
+                          disabled={!i.ir}
+                          className="flex w-full items-center gap-3 rounded-2xl bg-[#faf7fc] escuro:bg-[#120f1a] px-4 py-3 text-left text-sm transition hover:bg-[#fdf0f6] escuro:hover:bg-[#3a1d2c] disabled:cursor-default disabled:hover:bg-[#faf7fc] escuro:disabled:hover:bg-[#120f1a]"
+                        >
+                          <i.icone className="h-4 w-4 shrink-0 text-tinta-suave escuro:text-[#b6adc8]" />
+                          <span className="flex-1">
+                            <strong className="font-extrabold">{i.n}</strong> {i.texto}
+                          </span>
+                          {i.ir && <ChevronRight className="h-4 w-4 text-tinta-suave escuro:text-[#b6adc8]" />}
+                        </button>
+                      </li>
+                    ))}
+                </ul>
+                {resumo && !resumo.tiny.conectado && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 escuro:border-amber-500/30 bg-amber-50 escuro:bg-amber-500/15 px-4 py-3 text-sm text-amber-900 escuro:text-amber-300">
+                    <span>O Tiny está desconectado: o estoque ao vivo não está atualizando.</span>
+                    <button type="button" onClick={() => { window.location.href = "/api/tiny/oauth" }} className="font-bold underline">
+                      Conectar agora
+                    </button>
+                  </div>
+                )}
+              </section>
+
+              {/* Avise-me + mais vendidos */}
+              <section className={`${cartao} space-y-5 p-5 md:p-6`}>
+                <div>
+                  <h2 className="mb-3 flex items-center gap-2 text-lg font-bold">
+                    <Star className="h-5 w-5 text-[#e0a800]" /> Mais vendidos
+                  </h2>
+                  {maisVendidos.length === 0 ? (
+                    <p className="text-sm text-tinta-suave escuro:text-[#b6adc8]">Ainda não há vendas pagas.</p>
+                  ) : (
+                    <ol className="space-y-2 text-sm">
+                      {maisVendidos.map((m, i) => (
+                        <li key={m.nome} className="flex items-center gap-3">
+                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#fdf0f6] escuro:bg-[#3a1d2c] text-xs font-bold text-rosa-forte escuro:text-[#ff7fae]">{i + 1}</span>
+                          <span className="flex-1 truncate">{formatarNomeProduto(m.nome)}</span>
+                          <span className="font-bold">{m.qtd} un.</span>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
+                <div className="border-t border-linha escuro:border-[#372f47] pt-5">
+                  <h2 className="mb-3 flex items-center gap-2 text-lg font-bold">
+                    <Bell className="h-5 w-5 text-lilas-forte escuro:text-[#c9b0ff]" /> Mais pedidos no Avise-me
+                  </h2>
+                  {!resumo || resumo.maisPedidosNoAviseMe.length === 0 ? (
+                    <p className="text-sm text-tinta-suave escuro:text-[#b6adc8]">Nenhum cliente esperando reposição.</p>
+                  ) : (
+                    <ul className="space-y-2 text-sm">
+                      {resumo.maisPedidosNoAviseMe.map((a) => (
+                        <li key={a.produtoId} className="flex items-center gap-3">
+                          <span className="flex-1 truncate">{formatarNomeProduto(a.nome)}</span>
+                          <span className="rounded-full bg-[#ede5f8] escuro:bg-[#2c2342] px-2.5 py-0.5 text-xs font-bold text-lilas-forte escuro:text-[#c9b0ff]">{a.pedidos} pedido(s)</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </section>
+            </div>
+
+            {/* Últimos pedidos */}
+            <section className={`${cartao} p-5 md:p-6`}>
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="flex items-center gap-2 text-lg font-bold">
+                  <Clock className="h-5 w-5 text-ceu-forte escuro:text-[#86d0f7]" /> Últimos pedidos
+                </h2>
+                <button type="button" onClick={() => handleMudarAba("pedidos")} className="text-sm font-bold text-rosa-forte escuro:text-[#ff7fae] hover:underline">
+                  Ver todos
+                </button>
+              </div>
+              {pedidos.length === 0 ? (
+                <p className="text-sm text-tinta-suave escuro:text-[#b6adc8]">Nenhum pedido ainda. Assim que alguém comprar, ele aparece aqui.</p>
+              ) : (
+                <ul className="divide-y divide-linha escuro:divide-[#372f47]">
+                  {pedidos.slice(0, 5).map((ped) => (
+                    <li key={ped.id}>
+                      <button type="button" onClick={() => setPedidoDetalhes(ped)} className="flex w-full items-center gap-3 py-3 text-left text-sm hover:text-rosa-forte escuro:hover:text-[#ff7fae]">
+                        <span className="flex-1 truncate font-semibold">{ped.cliente?.nome || "Cliente"}</span>
+                        <span className="hidden text-tinta-suave escuro:text-[#b6adc8] sm:inline">{new Date(ped.createdAt).toLocaleDateString("pt-BR")}</span>
+                        <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${STATUS_PEDIDO[ped.status]?.classe || ""}`}>
+                          {STATUS_PEDIDO[ped.status]?.rotulo.split(" ·")[0] || ped.status}
+                        </span>
+                        <span className="w-24 text-right font-bold">{formatarMoeda(ped.total)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           </div>
         )}
 
-        {/* ABA: PRODUTOS */}
+        {/* ===================== PRODUTOS ===================== */}
         {abaAtiva === "produtos" && (
-          <div className="space-y-6 max-w-6xl">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="mx-auto max-w-6xl space-y-5">
+            <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
               <div>
-                <h1 className="text-xl md:text-2xl font-bold text-white">Gestão de Produtos</h1>
-                <p className="text-xs text-slate-400 mt-1">Cadastre, edite e alinhe o estoque com o Olist/Tiny. A sincronização consulta o saldo real dos produtos em lotes controlados pela API V3 e também cadastra produtos novos encontrados no Tiny.</p>
+                <h1 className="text-2xl font-bold md:text-3xl">Produtos</h1>
+                <p className="mt-1 max-w-xl text-sm text-tinta-suave escuro:text-[#b6adc8]">
+                  O estoque vem do Tiny. Use "Sincronizar" para trazer produtos novos e atualizar todos os saldos.
+                </p>
               </div>
-
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => { window.location.href = "/api/tiny/oauth" }}
-                  className="flex items-center justify-center gap-2 bg-slate-950 border border-slate-800 text-slate-300 font-bold text-xs px-3 py-2.5 rounded-xl hover:bg-slate-900 transition-colors shrink-0"
-                  title="Conectar ou reconectar sua conta Olist/Tiny"
-                >
-                  <Key className="h-4 w-4" />
-                  <span>Conectar Olist/Tiny</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" onClick={handleSincronizarTiny} disabled={sincronizandoTiny} className={botaoContorno}>
+                  {sincronizandoTiny ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4 text-rosa-forte escuro:text-[#ff7fae]" />}
+                  {sincronizandoTiny ? "Sincronizando…" : "Sincronizar com o Tiny"}
                 </button>
-
-                <button
-                  type="button"
-                  onClick={handleSincronizarTiny}
-                  disabled={sincronizandoTiny}
-                  className="flex items-center justify-center gap-2 bg-slate-900 border border-slate-800 text-slate-200 font-bold text-xs px-4 py-2.5 rounded-xl hover:bg-slate-800 transition-colors shadow-lg shrink-0 disabled:opacity-50"
-                >
-                  {sincronizandoTiny ? <Loader2 className="h-4 w-4 animate-spin text-rose-500" /> : <RefreshCw className="h-4 w-4 text-rose-500" />}
-                  <span>{sincronizandoTiny ? "Sincronizando..." : "Sincronizar Estoque + Novos Produtos (V3)"}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleReconcilacaoCompletaTiny}
-                  disabled={sincronizandoTiny}
-                  className="flex items-center justify-center gap-2 bg-slate-950 border border-amber-500/30 text-amber-300 font-bold text-xs px-3 py-2.5 rounded-xl hover:bg-amber-500/10 transition-colors shrink-0 disabled:opacity-50"
-                  title="Confere todo o catálogo. Use quando precisar reconstruir o estoque completo."
-                >
-                  <RefreshCw className="h-4 w-4" />
-                  <span>Reconciliação completa</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleAbrirNovoProduto}
-                  className="flex items-center justify-center gap-2 bg-rose-600 text-white font-bold text-xs px-4 py-2.5 rounded-xl hover:bg-rose-500 transition-colors shadow-lg shadow-rose-600/20 shrink-0"
-                >
-                  <Plus className="h-4 w-4" /> Cadastrar Produto
+                <details className="relative">
+                  <summary className={`${botaoContorno} cursor-pointer list-none`}>Mais opções</summary>
+                  <div className="absolute right-0 z-20 mt-2 w-64 space-y-1 rounded-2xl border border-linha escuro:border-[#372f47] bg-white escuro:bg-[#1c1828] p-2 shadow-xl">
+                    <button
+                      type="button"
+                      onClick={() => { window.location.href = "/api/tiny/oauth" }}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm hover:bg-[#faf7fc] escuro:hover:bg-[#120f1a]"
+                    >
+                      <Key className="h-4 w-4" /> Conectar / reconectar o Tiny
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleReconcilacaoCompletaTiny}
+                      disabled={sincronizandoTiny}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm hover:bg-[#faf7fc] escuro:hover:bg-[#120f1a] disabled:opacity-50"
+                    >
+                      <RefreshCw className="h-4 w-4" /> Reconciliação completa (demora mais)
+                    </button>
+                  </div>
+                </details>
+                <button type="button" onClick={handleAbrirNovoProduto} className="btn-primario !py-2.5 !text-sm">
+                  <Plus className="h-4 w-4" /> Novo produto
                 </button>
               </div>
             </div>
 
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4">
-              <div className="relative">
-                <Search className="absolute left-3 top-3 h-4 w-4 text-slate-500" />
-                <input
-                  type="text"
-                  value={buscaProduto}
-                  onChange={(e) => setBuscaProduto(e.target.value)}
-                  placeholder="Buscar produtos pelo nome..."
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 pl-10 pr-4 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-500"
-                />
+            {/* Filtros rápidos */}
+            <div className="sem-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
+              {([
+                ["todos", "Todos"],
+                ["sem-foto", "Sem foto"],
+                ["esgotados", "Esgotados"],
+                ["estoque-baixo", "Estoque baixo"],
+                ["sem-categoria", "Sem categoria"],
+                ["na-home", "Na página inicial"],
+              ] as [FiltroProduto, string][]).map(([valor, rotulo]) => {
+                const ativo = filtroProduto === valor
+                return (
+                  <button
+                    key={valor}
+                    type="button"
+                    onClick={() => setFiltroProduto(valor)}
+                    className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition ${
+                      ativo ? "border-tinta escuro:border-[#f1ecf8] bg-tinta escuro:bg-rosa-forte text-white" : "border-linha escuro:border-[#372f47] bg-white escuro:bg-[#1c1828] text-tinta escuro:text-[#f1ecf8] hover:border-rosa"
+                    }`}
+                  >
+                    {rotulo}
+                    <span className={`ml-1.5 text-xs ${ativo ? "text-white/70" : "text-tinta-suave escuro:text-[#b6adc8]"}`}>{contagemProdutos[valor]}</span>
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className={`${cartao} overflow-hidden`}>
+              <div className="border-b border-linha escuro:border-[#372f47] p-3 md:p-4">
+                <div className="relative">
+                  <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-tinta-suave escuro:text-[#b6adc8]" />
+                  <input
+                    type="text"
+                    value={buscaProduto}
+                    onChange={(e) => setBuscaProduto(e.target.value)}
+                    placeholder="Buscar pelo nome ou código do produto…"
+                    className="h-11 w-full rounded-full border border-linha escuro:border-[#372f47] bg-[#faf7fc] escuro:bg-[#120f1a] pl-11 pr-4 text-sm placeholder:text-tinta-suave/70 escuro:placeholder:text-[#b6adc8]/70 focus:border-rosa focus:bg-white escuro:focus:bg-[#1c1828] focus:outline-none"
+                  />
+                </div>
               </div>
 
               {carregandoProdutos ? (
-                <div className="flex items-center justify-center py-12 text-slate-400 gap-2 text-xs">
-                  <Loader2 className="h-4 w-4 animate-spin" /> Carregando produtos...
+                <div className="flex items-center justify-center gap-2 py-16 text-sm text-tinta-suave escuro:text-[#b6adc8]">
+                  <Loader2 className="h-5 w-5 animate-spin" /> Carregando produtos…
                 </div>
               ) : produtosFiltrados.length === 0 ? (
-                <div className="text-center py-12 text-slate-500 text-xs font-medium">
-                  Nenhum produto encontrado.
-                </div>
+                <div className="py-16 text-center text-sm text-tinta-suave escuro:text-[#b6adc8]">Nenhum produto neste filtro. 🎉</div>
               ) : (
-                <div className="overflow-x-auto -mx-4 md:mx-0 px-4 md:px-0">
-                  <table className="w-full text-left text-xs text-slate-300 min-w-[700px]">
-                    <thead className="bg-slate-950 text-slate-400 border-b border-slate-800 uppercase text-[10px] tracking-wider">
-                      <tr>
-                        <th className="p-3">Imagens</th>
-                        <th className="p-3">Nome</th>
-                        <th className="p-3">Preço</th>
-                        <th className="p-3">Gênero / Categoria / Faixa Etária</th>
-                        <th className="p-3">Local do Card</th>
-                        <th className="p-3">Variações (Tamanhos & Cores)</th>
-                        <th className="p-3">Estoque Total</th>
-                        <th className="p-3 text-right">Ações</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800/50">
-                      {produtosFiltrados.map((prod) => {
-                        const listaImgs = prod.imagens && prod.imagens.length > 0 ? prod.imagens : prod.imagemUrl ? [prod.imagemUrl] : []
-                        return (
-                          <tr key={prod.id} className="hover:bg-slate-800/30 transition-colors">
-                            <td className="p-3">
-                              <div className="flex items-center gap-1 overflow-x-auto max-w-[120px]">
-                                {listaImgs.length > 0 ? (
-                                  listaImgs.map((img, idx) => (
-                                    <img
-                                      key={idx}
-                                      src={img}
-                                      alt={`${prod.nome} ${idx}`}
-                                      className="h-10 w-10 object-cover rounded-lg bg-slate-800 border border-slate-700 shrink-0"
-                                      title={`Imagem ${idx + 1}`}
-                                    />
-                                  ))
-                                ) : (
-                                  <div className="h-10 w-10 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-500">
-                                    <ImageIcon className="h-5 w-5" />
-                                  </div>
-                                )}
-                              </div>
-                            </td>
-                            <td className="p-3 font-semibold text-white">
-                              <div>{prod.nome}</div>
-                              <div className="text-[10px] text-slate-500 line-clamp-1">{prod.descricao}</div>
-                            </td>
-                            <td className="p-3">
-                              <div className="font-bold text-rose-400">
-                                {formatarMoeda(prod.preco)}
-                              </div>
-                              {prod.precoPromocional ? (
-                                <div className="text-[10px] text-emerald-400 font-semibold">
-                                  Promo: {formatarMoeda(prod.precoPromocional)}
-                                </div>
-                              ) : null}
-                            </td>
-                            <td className="p-3 space-y-1">
-                              <div className="flex flex-wrap gap-1">
-                                <span className="capitalize text-slate-300 bg-slate-950 px-2 py-0.5 rounded-md border border-slate-800 text-[10px] font-semibold">
-                                  {prod.genero || "masculino"}
-                                </span>
-                                <span className="text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded-md border border-rose-500/20 text-[10px] font-semibold">
-                                  {obterLabelCategoria(prod)}
-                                </span>
-                                <span className="text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded-md border border-sky-500/20 text-[10px] font-semibold">
-                                  {formatarFaixasEtarias(prod.faixaEtaria)}
-                                </span>
-                                {prod.estacao && (
-                                  <span className="text-violet-400 bg-violet-500/10 px-2 py-0.5 rounded-md border border-violet-500/20 text-[10px] font-semibold">
-                                    {prod.estacao === "inverno" ? "Inverno" : prod.estacao === "verao" ? "Verão" : prod.estacao}
+                <ul className="divide-y divide-linha escuro:divide-[#372f47]">
+                  {produtosFiltrados.map((prod) => {
+                    const foto = [prod.imagemUrl, ...(prod.imagens || [])].find(imagemValida)
+                    const estoque = estoqueDe(prod)
+                    const temPromo = Boolean(prod.precoPromocional && prod.precoPromocional > 0 && prod.precoPromocional < prod.preco)
+                    const local = OPCOES_LOCAIS.find((loc) => loc.value === (prod.localCard || "CATALOGO_APENAS"))?.label
+                    return (
+                      <li key={prod.id} className="flex items-center gap-3 px-3 py-3 transition hover:bg-[#fdf6fa] escuro:hover:bg-[#231a2b] md:gap-4 md:px-4">
+                        <div className="h-16 w-14 shrink-0 overflow-hidden rounded-xl bg-[#f3eef8] escuro:bg-[#2a2438]">
+                          {foto ? (
+                            <img src={foto} alt="" className="h-full w-full object-cover" loading="lazy" />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center text-tinta-suave/60 escuro:text-[#b6adc8]/60" title="Sem foto">
+                              <ImageOff className="h-5 w-5" />
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <button
+                            type="button"
+                            onClick={() => handleAbrirEditarProduto(prod)}
+                            className="block max-w-full truncate text-left text-sm font-semibold hover:text-rosa-forte escuro:hover:text-[#ff7fae]"
+                          >
+                            {formatarNomeProduto(prod.nome)}
+                          </button>
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+                            <span className="rounded-full bg-[#fdf0f6] escuro:bg-[#3a1d2c] px-2 py-0.5 font-semibold text-rosa-forte escuro:text-[#ff7fae]">{obterLabelCategoria(prod)}</span>
+                            {prod.genero && (
+                              <span className="rounded-full bg-[#f3eef8] escuro:bg-[#2a2438] px-2 py-0.5 font-semibold capitalize text-tinta-suave escuro:text-[#b6adc8]">{prod.genero}</span>
+                            )}
+                            {prod.faixaEtaria && !/n[aã]o definida/i.test(formatarFaixasEtarias(prod.faixaEtaria)) && (
+                              <span className="hidden rounded-full bg-[#dff3fd] escuro:bg-[#142a3b] px-2 py-0.5 font-semibold text-ceu-forte escuro:text-[#86d0f7] sm:inline">{formatarFaixasEtarias(prod.faixaEtaria)}</span>
+                            )}
+                            {local && local !== "Apenas Catálogo" && (
+                              <span className="hidden items-center gap-1 rounded-full bg-[#ede5f8] escuro:bg-[#2c2342] px-2 py-0.5 font-semibold text-lilas-forte escuro:text-[#c9b0ff] md:inline-flex">
+                                <MapPin className="h-3 w-3" /> {local}
+                              </span>
+                            )}
+                          </div>
+                          {prod.tamanhos && prod.tamanhos.length > 0 && (
+                            <div className="mt-1.5 hidden flex-wrap gap-1 md:flex">
+                              {prod.tamanhos.map((t) => {
+                                const qtd = Number(prod.estoquePorTamanho?.[t] ?? 0)
+                                return (
+                                  <span
+                                    key={t}
+                                    title={`Tamanho ${t}: ${qtd} un.`}
+                                    className={`rounded-md border px-1.5 py-px text-[11px] font-bold ${
+                                      qtd <= 0 ? "border-rose-200 escuro:border-rose-500/30 bg-rose-50 escuro:bg-rose-500/15 text-rose-700 escuro:text-rose-300 line-through" : "border-linha escuro:border-[#372f47] bg-white escuro:bg-[#1c1828] text-tinta escuro:text-[#f1ecf8]"
+                                    }`}
+                                  >
+                                    {t}<span className="font-normal text-tinta-suave escuro:text-[#b6adc8]">:</span> <span className={qtd <= 0 ? "" : "text-emerald-700 escuro:text-emerald-300"}>{qtd}</span>
                                   </span>
-                                )}
-                              </div>
-                            </td>
-                            <td className="p-3">
-                              <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-400 border border-rose-500/20">
-                                <MapPin className="h-3 w-3" />
-                                {OPCOES_LOCAIS.find((loc) => loc.value === (prod.localCard || "HOME_DESTAQUE"))?.label || prod.localCard || "Vitrine Destaques"}
-                              </span>
-                            </td>
-                            <td className="p-3 space-y-2">
-                              {/* TAMANHOS */}
-                              <div>
-                                <span className="text-[10px] text-slate-400 block font-bold mb-1">Tamanhos:</span>
-                                <div className="flex flex-wrap gap-1">
-                                  {prod.tamanhos && prod.tamanhos.length > 0 ? (
-                                    prod.tamanhos.map((t) => {
-                                      const qtdTam: number | string =
-                                        prod.estoquePorTamanho?.[t] ?? "-"
+                                )
+                              })}
+                              {prod.cores && prod.cores.length > 0 && (
+                                <span className="px-1 text-[10px] text-tinta-suave escuro:text-[#b6adc8]">· {prod.cores.length} cor(es)</span>
+                              )}
+                            </div>
+                          )}
+                        </div>
 
-                                      return (
-                                        <span 
-                                          key={t} 
-                                          className="bg-slate-950 border border-slate-700/80 text-slate-200 px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 shadow-sm"
-                                        >
-                                          <span className="text-slate-400">{t}:</span>
-                                          <span className="text-emerald-400 font-black">{qtdTam}</span>
-                                        </span>
-                                      )
-                                    })
-                                  ) : (
-                                    <span className="text-slate-500 text-[10px] italic">Sem tamanhos</span>
-                                  )}
-                                </div>
-                              </div>
+                        <div className="hidden w-28 text-right sm:block">
+                          <span className={`block text-sm font-extrabold ${temPromo ? "text-rosa-forte escuro:text-[#ff7fae]" : ""}`}>
+                            {formatarMoeda(temPromo ? Number(prod.precoPromocional) : prod.preco)}
+                          </span>
+                          {temPromo && <span className="text-[11px] text-tinta-suave escuro:text-[#b6adc8] line-through">{formatarMoeda(prod.preco)}</span>}
+                        </div>
 
-                              {/* CORES */}
-                              <div>
-                                <span className="text-[10px] text-slate-400 block font-bold mb-1">Cores:</span>
-                                <div className="flex flex-wrap gap-1">
-                                  {prod.cores && prod.cores.length > 0 ? (
-                                    prod.cores.map((c) => {
-                                      const qtdCor = obterTotalEstoqueCorProduto(prod, c)
+                        <span
+                          className={`w-20 shrink-0 rounded-full px-2.5 py-1 text-center text-xs font-bold ${
+                            estoque <= 0 ? "bg-rose-50 escuro:bg-rose-500/15 text-rose-700 escuro:text-rose-300" : estoque <= 3 ? "bg-amber-50 escuro:bg-amber-500/15 text-amber-800 escuro:text-amber-300" : "bg-emerald-50 escuro:bg-emerald-500/15 text-emerald-800 escuro:text-emerald-300"
+                          }`}
+                        >
+                          {estoque <= 0 ? "Esgotado" : `${estoque} un.`}
+                        </span>
 
-                                      return (
-                                        <span 
-                                          key={c} 
-                                          className="bg-slate-950 border border-rose-900/60 text-rose-200 px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 shadow-sm"
-                                        >
-                                          <span className="text-slate-400">{c}:</span>
-                                          <span className="text-emerald-400 font-black">{qtdCor}</span>
-                                        </span>
-                                      )
-                                    })
-                                  ) : (
-                                    <span className="text-slate-500 text-[10px] italic">Sem cores especificadas</span>
-                                  )}
-                                </div>
-                              </div>
-                            </td>
-                            <td className="p-3">
-                              <span className="inline-flex items-center px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-sm font-black">
-                                {prod.estoque} un.
-                              </span>
-                            </td>
-                            <td className="p-3 text-right">
-                              <div className="flex items-center justify-end gap-1">
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    handleAbrirEditarProduto(prod)
-                                  }}
-                                  className="p-2 text-slate-400 hover:text-amber-400 hover:bg-amber-500/10 rounded-lg transition-colors"
-                                  title="Editar Produto / Adicionar Variações e Estoque"
-                                >
-                                  <Pencil className="h-4 w-4" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    setProdutoParaExcluir(prod)
-                                  }}
-                                  className="p-2 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors"
-                                  title="Excluir Produto"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                        <div className="flex shrink-0 items-center">
+                          <a
+                            href={`/produtos/${prod.id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="hidden rounded-full p-2 text-tinta-suave escuro:text-[#b6adc8] hover:bg-[#f3eef8] escuro:hover:bg-[#2a2438] hover:text-tinta escuro:hover:text-[#f1ecf8] md:block"
+                            title="Ver na loja"
+                          >
+                            <ExternalLink className="h-4 w-4" />
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleAbrirEditarProduto(prod)}
+                            className="rounded-full p-2 text-tinta-suave escuro:text-[#b6adc8] hover:bg-[#f3eef8] escuro:hover:bg-[#2a2438] hover:text-tinta escuro:hover:text-[#f1ecf8]"
+                            title="Editar produto"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setProdutoParaExcluir(prod)}
+                            className="rounded-full p-2 text-tinta-suave escuro:text-[#b6adc8] hover:bg-rose-50 escuro:hover:bg-rose-500/15 hover:text-rose-700 escuro:hover:text-rose-300"
+                            title="Excluir produto"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
               )}
             </div>
+            <p className="text-center text-xs text-tinta-suave escuro:text-[#b6adc8]">
+              Mostrando {produtosFiltrados.length} de {produtos.length} produtos
+            </p>
           </div>
         )}
 
-        {/* ABA: PEDIDOS */}
+        {/* ===================== PEDIDOS ===================== */}
         {abaAtiva === "pedidos" && (
-          <div className="space-y-6 max-w-6xl">
+          <div className="mx-auto max-w-6xl space-y-5">
             <div>
-              <h1 className="text-xl md:text-2xl font-bold text-white">Gestão de Pedidos</h1>
-              <p className="text-xs text-slate-400 mt-1">Acompanhe as vendas e altere os status dos pedidos.</p>
+              <h1 className="text-2xl font-bold md:text-3xl">Pedidos</h1>
+              <p className="mt-1 text-sm text-tinta-suave escuro:text-[#b6adc8]">
+                Ao mudar o status, o estoque é baixado ou devolvido automaticamente no site e no Tiny.
+              </p>
             </div>
 
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4">
-              <div className="relative">
-                <Search className="absolute left-3 top-3 h-4 w-4 text-slate-500" />
-                <input
-                  type="text"
-                  value={buscaPedido}
-                  onChange={(e) => setBuscaPedido(e.target.value)}
-                  placeholder="Buscar pedido por ID, cliente ou e-mail..."
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 pl-10 pr-4 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-500"
-                />
+            <div className="sem-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
+              {["TODOS", "PAGO", "PENDENTE", "ENVIADO", "ENTREGUE", "CANCELADO"].map((st) => {
+                const ativo = filtroStatusPedido === st
+                const rotulo = st === "TODOS" ? "Todos" : st === "PAGO" ? "Para enviar" : STATUS_PEDIDO[st].rotulo.split(" ·")[0]
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setFiltroStatusPedido(st)}
+                    className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition ${
+                      ativo ? "border-tinta escuro:border-[#f1ecf8] bg-tinta escuro:bg-rosa-forte text-white" : "border-linha escuro:border-[#372f47] bg-white escuro:bg-[#1c1828] text-tinta escuro:text-[#f1ecf8] hover:border-rosa"
+                    }`}
+                  >
+                    {rotulo}
+                    <span className={`ml-1.5 text-xs ${ativo ? "text-white/70" : "text-tinta-suave escuro:text-[#b6adc8]"}`}>{contagemStatus[st] || 0}</span>
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className={`${cartao} overflow-hidden`}>
+              <div className="border-b border-linha escuro:border-[#372f47] p-3 md:p-4">
+                <div className="relative">
+                  <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-tinta-suave escuro:text-[#b6adc8]" />
+                  <input
+                    type="text"
+                    value={buscaPedido}
+                    onChange={(e) => setBuscaPedido(e.target.value)}
+                    placeholder="Buscar por número do pedido, nome ou e-mail do cliente…"
+                    className="h-11 w-full rounded-full border border-linha escuro:border-[#372f47] bg-[#faf7fc] escuro:bg-[#120f1a] pl-11 pr-4 text-sm placeholder:text-tinta-suave/70 escuro:placeholder:text-[#b6adc8]/70 focus:border-rosa focus:bg-white escuro:focus:bg-[#1c1828] focus:outline-none"
+                  />
+                </div>
               </div>
 
               {carregandoPedidos ? (
-                <div className="flex items-center justify-center py-12 text-slate-400 gap-2 text-xs">
-                  <Loader2 className="h-4 w-4 animate-spin" /> Carregando pedidos...
+                <div className="flex items-center justify-center gap-2 py-16 text-sm text-tinta-suave escuro:text-[#b6adc8]">
+                  <Loader2 className="h-5 w-5 animate-spin" /> Carregando pedidos…
                 </div>
               ) : pedidosFiltrados.length === 0 ? (
-                <div className="text-center py-12 text-slate-500 text-xs font-medium">
-                  Nenhum pedido encontrado.
+                <div className="py-16 text-center text-sm text-tinta-suave escuro:text-[#b6adc8]">
+                  {pedidos.length === 0 ? "Nenhum pedido ainda. Assim que alguém comprar, ele aparece aqui." : "Nenhum pedido neste filtro."}
                 </div>
               ) : (
-                <div className="overflow-x-auto -mx-4 md:mx-0 px-4 md:px-0">
-                  <table className="w-full text-left text-xs text-slate-300 min-w-[600px]">
-                    <thead className="bg-slate-950 text-slate-400 border-b border-slate-800 uppercase text-[10px] tracking-wider">
-                      <tr>
-                        <th className="p-3">ID do Pedido</th>
-                        <th className="p-3">Cliente</th>
-                        <th className="p-3">Data</th>
-                        <th className="p-3">Total</th>
-                        <th className="p-3">Status</th>
-                        <th className="p-3 text-right">Ações</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800/50">
-                      {pedidosFiltrados.map((ped) => (
-                        <tr key={ped.id} className="hover:bg-slate-800/30 transition-colors">
-                          <td className="p-3 font-mono text-[11px] text-rose-400 font-bold">
-                            #{ped.id.substring(0, 8)}
-                          </td>
-                          <td className="p-3">
-                            <div className="font-semibold text-white">{ped.cliente?.nome || "Cliente Removido"}</div>
-                            <div className="text-[10px] text-slate-500">{ped.cliente?.email || "-"}</div>
-                          </td>
-                          <td className="p-3 text-slate-400">
-                            {new Date(ped.createdAt).toLocaleDateString("pt-BR")}
-                          </td>
-                          <td className="p-3 font-bold text-white">
-                            {formatarMoeda(ped.total)}
-                          </td>
-                          <td className="p-3">
-                            <div className="flex items-center gap-2">
-                              {atualizandoStatus === ped.id && (
-                                <Loader2 className="h-3 w-3 animate-spin text-rose-400" />
-                              )}
-                              <select
-                                value={ped.status}
-                                onChange={(e) => handleMudarStatusPedido(ped.id, e.target.value)}
-                                className={`bg-slate-950 border rounded-lg px-2 py-1 text-[11px] font-bold focus:outline-none cursor-pointer ${
-                                  ped.status === "PAGO" || ped.status === "ENTREGUE"
-                                    ? "text-emerald-400 border-emerald-500/30"
-                                    : ped.status === "CANCELADO"
-                                    ? "text-rose-400 border-rose-500/30"
-                                    : "text-amber-400 border-amber-500/30"
-                                }`}
-                              >
-                                <option value="PENDENTE">PENDENTE</option>
-                                <option value="PAGO">PAGO</option>
-                                <option value="ENVIADO">ENVIADO</option>
-                                <option value="ENTREGUE">ENTREGUE</option>
-                                <option value="CANCELADO">CANCELADO</option>
-                              </select>
-                            </div>
-                          </td>
-                          <td className="p-3 text-right">
-                            <div className="flex items-center justify-end gap-1">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  setPedidoDetalhes(ped)
-                                }}
-                                className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors"
-                                title="Ver Detalhes do Pedido"
-                              >
-                                <Eye className="h-4 w-4" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  setPedidoParaExcluir(ped)
-                                }}
-                                className="p-2 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors"
-                                title="Excluir Venda e Devolver Itens ao Estoque"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <ul className="divide-y divide-linha escuro:divide-[#372f47]">
+                  {pedidosFiltrados.map((ped) => {
+                    const st = STATUS_PEDIDO[ped.status]
+                    const qtdItens = (ped.itens || []).reduce((a, i) => a + (Number(i.quantidade) || 0), 0)
+                    const erroTiny = (ped.itens || []).some((i) => i.tinyEstoqueErro)
+                    const wpp = linkWhatsApp(
+                      ped.cliente?.telefone,
+                      `Olá, ${String(ped.cliente?.nome || "").split(" ")[0]}! Aqui é da JK Fashion Kids, sobre o seu pedido #${ped.id.slice(-8)}.`
+                    )
+                    return (
+                      <li key={ped.id} className="flex flex-col gap-3 px-4 py-4 transition hover:bg-[#fdf6fa] escuro:hover:bg-[#231a2b] md:flex-row md:items-center">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold">{ped.cliente?.nome || "Cliente removido"}</span>
+                            <span className="font-mono text-[11px] text-tinta-suave escuro:text-[#b6adc8]">#{ped.id.slice(-8)}</span>
+                            {erroTiny && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 escuro:bg-amber-500/15 px-2 py-0.5 text-[11px] font-bold text-amber-800 escuro:text-amber-300" title="Alguma baixa de estoque não foi lançada no Tiny">
+                                <AlertTriangle className="h-3 w-3" /> Conferir estoque no Tiny
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-0.5 text-xs text-tinta-suave escuro:text-[#b6adc8]">
+                            {new Date(ped.createdAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                            {" · "}
+                            {qtdItens} {qtdItens === 1 ? "peça" : "peças"}
+                            {" · "}
+                            <span className="font-bold text-tinta escuro:text-[#f1ecf8]">{formatarMoeda(ped.total)}</span>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <div className="relative flex items-center">
+                            {atualizandoStatus === ped.id && <Loader2 className="absolute -left-5 h-4 w-4 animate-spin text-rosa-forte escuro:text-[#ff7fae]" />}
+                            <select
+                              value={ped.status}
+                              onChange={(e) => handleMudarStatusPedido(ped.id, e.target.value)}
+                              disabled={atualizandoStatus === ped.id}
+                              aria-label="Status do pedido"
+                              className={`cursor-pointer rounded-full border px-3 py-2 text-xs font-bold focus:outline-none ${st?.classe || "border-linha escuro:border-[#372f47] bg-white escuro:bg-[#1c1828]"}`}
+                            >
+                              <option value="PENDENTE">Aguardando pagamento</option>
+                              <option value="PAGO">Pago</option>
+                              <option value="ENVIADO">Enviado</option>
+                              <option value="ENTREGUE">Entregue</option>
+                              <option value="CANCELADO">Cancelado</option>
+                            </select>
+                          </div>
+                          {wpp && (
+                            <a
+                              href={wpp}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="rounded-full border border-linha escuro:border-[#372f47] p-2 text-[#128c4a] escuro:text-[#5ee39a] hover:border-[#25d366] hover:bg-[#e8f8ee] escuro:hover:bg-[#12301f]"
+                              title="Conversar com o cliente no WhatsApp"
+                            >
+                              <svg viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4" aria-hidden="true">
+                                <path d="M12 3a9 9 0 0 0-7.7 13.6L3 21l4.5-1.2A9 9 0 1 0 12 3zm0 2a7 7 0 0 1 5.9 10.8l-.3.5.6 2.1-2.2-.6-.5.3A7 7 0 1 1 12 5z" />
+                              </svg>
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setPedidoDetalhes(ped)}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-linha escuro:border-[#372f47] px-3 py-2 text-xs font-bold hover:border-rosa hover:text-rosa-forte escuro:hover:text-[#ff7fae]"
+                          >
+                            <Eye className="h-4 w-4" /> Detalhes
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPedidoParaExcluir(ped)}
+                            className="rounded-full p-2 text-tinta-suave escuro:text-[#b6adc8] hover:bg-rose-50 escuro:hover:bg-rose-500/15 hover:text-rose-700 escuro:hover:text-rose-300"
+                            title="Excluir venda (devolve o estoque se já tinha sido baixado)"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
               )}
             </div>
           </div>
@@ -2463,34 +2870,34 @@ export default function PaginaDashboardAdmin() {
         {abaAtiva === "clientes" && (
           <div className="space-y-6 max-w-6xl">
             <div>
-              <h1 className="text-xl md:text-2xl font-bold text-white">Clientes Cadastrados</h1>
-              <p className="text-xs text-slate-400 mt-1">Listagem em tempo real de usuários no banco de dados.</p>
+              <h1 className="text-xl md:text-2xl font-bold text-tinta escuro:text-[#f1ecf8]">Clientes Cadastrados</h1>
+              <p className="text-xs text-tinta-suave escuro:text-[#b6adc8] mt-1">Listagem em tempo real de usuários no banco de dados.</p>
             </div>
 
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4">
+            <div className="bg-white escuro:bg-[#1c1828] border border-linha escuro:border-[#372f47] rounded-2xl p-4 space-y-4">
               <div className="relative">
-                <Search className="absolute left-3 top-3 h-4 w-4 text-slate-500" />
+                <Search className="absolute left-3 top-3 h-4 w-4 text-tinta-suave escuro:text-[#b6adc8]" />
                 <input
                   type="text"
                   value={buscaCliente}
                   onChange={(e) => setBuscaCliente(e.target.value)}
                   placeholder="Buscar cliente por nome ou e-mail..."
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl py-2 pl-10 pr-4 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-rose-500"
+                  className="w-full bg-[#faf7fc] escuro:bg-[#120f1a] border border-linha escuro:border-[#372f47] rounded-xl py-2 pl-10 pr-4 text-xs text-tinta escuro:text-[#f1ecf8] placeholder-tinta-suave/70 focus:outline-none focus:border-rosa"
                 />
               </div>
 
               {carregandoClientes ? (
-                <div className="flex items-center justify-center py-12 text-slate-400 gap-2 text-xs">
+                <div className="flex items-center justify-center py-12 text-tinta-suave escuro:text-[#b6adc8] gap-2 text-xs">
                   <Loader2 className="h-4 w-4 animate-spin" /> Carregando clientes...
                 </div>
               ) : clientesFiltrados.length === 0 ? (
-                <div className="text-center py-12 text-slate-500 text-xs font-medium">
+                <div className="text-center py-12 text-tinta-suave escuro:text-[#b6adc8] text-xs font-medium">
                   Nenhum cliente cadastrado no momento.
                 </div>
               ) : (
                 <div className="overflow-x-auto -mx-4 md:mx-0 px-4 md:px-0">
-                  <table className="w-full text-left text-xs text-slate-300 min-w-[500px]">
-                    <thead className="bg-slate-950 text-slate-400 border-b border-slate-800 uppercase text-[10px] tracking-wider">
+                  <table className="w-full text-left text-xs text-tinta escuro:text-[#f1ecf8] min-w-[500px]">
+                    <thead className="bg-[#faf7fc] escuro:bg-[#120f1a] text-tinta-suave escuro:text-[#b6adc8] border-b border-linha escuro:border-[#372f47] uppercase text-[10px] tracking-wider">
                       <tr>
                         <th className="p-3">Nome</th>
                         <th className="p-3">E-mail</th>
@@ -2499,20 +2906,20 @@ export default function PaginaDashboardAdmin() {
                         <th className="p-3 text-right">Ações</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-800/50">
+                    <tbody className="divide-y divide-linha escuro:divide-[#372f47]">
                       {clientesFiltrados.map((cli) => (
-                        <tr key={cli.id} className="hover:bg-slate-800/30 transition-colors">
-                          <td className="p-3 font-semibold text-white">{cli.nome}</td>
-                          <td className="p-3 text-slate-400">{cli.email}</td>
-                          <td className="p-3 text-slate-500">
+                        <tr key={cli.id} className="hover:bg-[#f3eef8] escuro:hover:bg-[#2a2438] transition-colors">
+                          <td className="p-3 font-semibold text-tinta escuro:text-[#f1ecf8]">{cli.nome}</td>
+                          <td className="p-3 text-tinta-suave escuro:text-[#b6adc8]">{cli.email}</td>
+                          <td className="p-3 text-tinta-suave escuro:text-[#b6adc8]">
                             {new Date(cli.createdAt).toLocaleDateString("pt-BR")}
                           </td>
                           <td className="p-3">
                             <span
                               className={`text-[10px] font-bold px-2.5 py-1 rounded-full border ${
                                 cli.role === "ADMIN"
-                                  ? "bg-rose-500/10 text-rose-400 border-rose-500/20"
-                                  : "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                                  ? "bg-[#fdf0f6] escuro:bg-[#3a1d2c] text-rosa-forte escuro:text-[#ff7fae] border-rose-500/20"
+                                  : "bg-emerald-500/10 text-emerald-700 escuro:text-emerald-300 border-emerald-500/20"
                               }`}
                             >
                               {cli.role}
@@ -2525,7 +2932,7 @@ export default function PaginaDashboardAdmin() {
                                 e.stopPropagation()
                                 setClienteParaExcluir(cli)
                               }}
-                              className="p-2 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors"
+                              className="p-2 text-tinta-suave escuro:text-[#b6adc8] hover:text-rosa-forte escuro:hover:text-[#ff7fae] hover:bg-[#fdf0f6] escuro:hover:bg-[#3a1d2c] rounded-lg transition-colors"
                               title="Excluir Conta"
                             >
                               <Trash2 className="h-4 w-4" />
@@ -2543,78 +2950,162 @@ export default function PaginaDashboardAdmin() {
 
         {/* ABA: MINHA CONTA */}
         {abaAtiva === "conta" && (
-          <div className="space-y-6 max-w-2xl">
+          <div className="mx-auto max-w-2xl space-y-5">
             <div>
-              <h1 className="text-xl md:text-2xl font-bold text-white">Minha Conta (Administrador)</h1>
-              <p className="text-xs text-slate-400 mt-1">Gerencie suas credenciais de acesso ao painel.</p>
+              <h1 className="text-2xl font-bold md:text-3xl">Minha conta</h1>
+              <p className="mt-1 text-sm text-tinta-suave escuro:text-[#b6adc8]">Seus dados de acesso ao painel.</p>
             </div>
-            <div className="bg-slate-900 border border-slate-800 p-4 md:p-6 rounded-2xl space-y-4">
-              <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">Nome do Administrador</label>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault()
+                setSalvandoConta(true)
+                try {
+                  const res = await fetch("/api/admin/conta", {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ nome: nomeAdmin, email: emailAdmin, senhaAtual, novaSenha }),
+                  })
+                  const data = await res.json().catch(() => ({}))
+                  if (!res.ok) {
+                    exibirToast(data.error || "Não foi possível salvar.", "error")
+                    return
+                  }
+                  setSenhaAtual("")
+                  setNovaSenha("")
+                  exibirToast(data.senhaAlterada ? "Dados e senha atualizados!" : "Dados atualizados!")
+                } finally {
+                  setSalvandoConta(false)
+                }
+              }}
+              className="space-y-4 rounded-3xl border border-linha escuro:border-[#372f47] bg-white escuro:bg-[#1c1828] p-5 md:p-6"
+            >
+              <label className="block">
+                <span className="mb-1.5 block text-sm font-semibold">Nome</span>
                 <input
                   type="text"
+                  required
                   value={nomeAdmin}
                   onChange={(e) => setNomeAdmin(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-rose-500"
+                  className="h-11 w-full rounded-2xl border border-linha escuro:border-[#372f47] bg-[#faf7fc] escuro:bg-[#120f1a] px-4 text-sm focus:border-rosa focus:bg-white escuro:focus:bg-[#1c1828] focus:outline-none"
                 />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">E-mail</label>
+              </label>
+              <label className="block">
+                <span className="mb-1.5 block text-sm font-semibold">E-mail de acesso</span>
                 <input
                   type="email"
+                  required
                   value={emailAdmin}
                   onChange={(e) => setEmailAdmin(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-rose-500"
+                  className="h-11 w-full rounded-2xl border border-linha escuro:border-[#372f47] bg-[#faf7fc] escuro:bg-[#120f1a] px-4 text-sm focus:border-rosa focus:bg-white escuro:focus:bg-[#1c1828] focus:outline-none"
                 />
+              </label>
+              <label className="block">
+                <span className="mb-1.5 block text-sm font-semibold">
+                  Nova senha <span className="font-normal text-tinta-suave escuro:text-[#b6adc8]">(deixe em branco para manter)</span>
+                </span>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={8}
+                  value={novaSenha}
+                  onChange={(e) => setNovaSenha(e.target.value)}
+                  placeholder="mínimo de 8 caracteres"
+                  className="h-11 w-full rounded-2xl border border-linha escuro:border-[#372f47] bg-[#faf7fc] escuro:bg-[#120f1a] px-4 text-sm focus:border-rosa focus:bg-white escuro:focus:bg-[#1c1828] focus:outline-none"
+                />
+              </label>
+              <div className="rounded-2xl bg-[#fdf6fa] escuro:bg-[#231a2b] p-4">
+                <label className="block">
+                  <span className="mb-1.5 block text-sm font-semibold">Senha atual (para confirmar)</span>
+                  <input
+                    type="password"
+                    required
+                    autoComplete="current-password"
+                    value={senhaAtual}
+                    onChange={(e) => setSenhaAtual(e.target.value)}
+                    className="h-11 w-full rounded-2xl border border-linha escuro:border-[#372f47] bg-white escuro:bg-[#1c1828] px-4 text-sm focus:border-rosa focus:outline-none"
+                  />
+                </label>
               </div>
-              <div className="pt-4 border-t border-slate-800 flex items-center justify-between">
-                <button 
-                  type="button" 
-                  onClick={() => exibirToast("Alterações da conta salvas!")}
-                  className="flex items-center gap-2 bg-rose-600 text-white font-bold text-xs px-4 py-2.5 rounded-xl hover:bg-rose-500 transition-colors"
-                >
-                  <Key className="h-4 w-4" /> Salvar Dados da Conta
-                </button>
-              </div>
-            </div>
+              <button type="submit" disabled={salvandoConta} className="btn-primario !py-3 !text-sm">
+                {salvandoConta ? <Loader2 className="h-4 w-4 animate-spin" /> : <Key className="h-4 w-4" />}
+                Salvar alterações
+              </button>
+            </form>
           </div>
         )}
 
         {/* ABA: CONFIGURAÇÕES */}
         {abaAtiva === "config" && (
-          <div className="space-y-6 max-w-2xl">
+          <div className="mx-auto max-w-3xl space-y-5">
             <div>
-              <h1 className="text-xl md:text-2xl font-bold text-white">Configurações Gerais</h1>
-              <p className="text-xs text-slate-400 mt-1">Ajustes operacionais do e-commerce e gestão de dados.</p>
+              <h1 className="text-2xl font-bold md:text-3xl">Configurações</h1>
+              <p className="mt-1 text-sm text-tinta-suave escuro:text-[#b6adc8]">Integrações da loja e listas usadas no cadastro de produtos.</p>
             </div>
 
-            <div className="bg-slate-900 border border-slate-800 p-4 md:p-6 rounded-2xl space-y-4">
-              <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">Nome da Loja</label>
-                <input
-                  type="text"
-                  value={nomeLoja}
-                  onChange={(e) => setNomeLoja(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-rose-500"
-                />
+            {/* Integrações */}
+            <section className="space-y-4 rounded-3xl border border-linha escuro:border-[#372f47] bg-white escuro:bg-[#1c1828] p-5 md:p-6">
+              <h2 className="text-lg font-bold">Integrações</h2>
+              {!resumo ? (
+                <div className="flex items-center gap-2 text-sm text-tinta-suave escuro:text-[#b6adc8]">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Verificando…
+                </div>
+              ) : (
+                <ul className="grid gap-2 sm:grid-cols-2">
+                  {[
+                    { ok: resumo.integracoes?.tinyEstoqueAoVivo, nome: "Tiny · estoque ao vivo", dica: "Conectar pelo botão abaixo" },
+                    { ok: resumo.integracoes?.tinyBaixaDeEstoque, nome: "Tiny · baixa de estoque nas vendas", dica: "TINY_API_TOKEN no .env" },
+                    { ok: resumo.integracoes?.infinitePay, nome: "InfinitePay · pagamentos", dica: "INFINITEPAY_HANDLE no .env" },
+                    { ok: resumo.integracoes?.emails, nome: "E-mails automáticos (Resend)", dica: "RESEND_API_KEY no .env" },
+                  ].map((i) => (
+                    <li key={i.nome} className={`flex items-start gap-3 rounded-2xl border p-3.5 ${i.ok ? "border-emerald-200 escuro:border-emerald-500/30 bg-emerald-50 escuro:bg-emerald-500/15" : "border-amber-200 escuro:border-amber-500/30 bg-amber-50 escuro:bg-amber-500/15"}`}>
+                      {i.ok ? <CheckCircle className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700 escuro:text-emerald-300" /> : <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700 escuro:text-amber-300" />}
+                      <span className="text-sm">
+                        <span className="block font-semibold">{i.nome}</span>
+                        <span className={i.ok ? "text-emerald-800 escuro:text-emerald-300" : "text-amber-800 escuro:text-amber-300"}>{i.ok ? "Funcionando" : `Falta configurar · ${i.dica}`}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => { window.location.href = "/api/tiny/oauth" }} className={botaoContorno}>
+                  <Key className="h-4 w-4" /> Conectar / reconectar o Tiny
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => exibirToast("Configurações atualizadas!")}
-                className="bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs px-4 py-2 rounded-xl transition-colors"
-              >
-                Salvar Configurações
-              </button>
-            </div>
+
+              <div className="space-y-2 border-t border-linha escuro:border-[#372f47] pt-4">
+                <h3 className="text-sm font-bold">Endereços de aviso (webhooks)</h3>
+                <p className="text-xs text-tinta-suave escuro:text-[#b6adc8]">Cadastre no painel de cada serviço para o site ser avisado automaticamente.</p>
+                {[
+                  { nome: "Tiny · estoque", url: `${resumo?.siteUrl || ""}/api/webhooks/tiny/estoque` },
+                  { nome: "InfinitePay (já enviado em cada venda)", url: `${resumo?.siteUrl || ""}/api/webhooks/infinitepay` },
+                ].map((w) => (
+                  <div key={w.nome} className="flex flex-col gap-1.5 rounded-2xl bg-[#faf7fc] escuro:bg-[#120f1a] p-3 sm:flex-row sm:items-center">
+                    <span className="w-56 shrink-0 text-xs font-semibold">{w.nome}</span>
+                    <code className="flex-1 truncate text-xs text-tinta-suave escuro:text-[#b6adc8]">{w.url}</code>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(w.url)
+                        exibirToast("Endereço copiado!")
+                      }}
+                      className="rounded-full border border-linha escuro:border-[#372f47] bg-white escuro:bg-[#1c1828] px-3 py-1.5 text-xs font-bold hover:border-rosa hover:text-rosa-forte escuro:hover:text-[#ff7fae]"
+                    >
+                      Copiar
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
 
             {/* SEÇÃO: GERENCIAMENTO DE CATEGORIAS */}
-            <div className="bg-slate-900 border border-slate-800 p-4 md:p-6 rounded-2xl space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div className="bg-white escuro:bg-[#1c1828] border border-linha escuro:border-[#372f47] p-4 md:p-6 rounded-2xl space-y-4">
+              <div className="flex items-center justify-between border-b border-linha escuro:border-[#372f47] pb-3">
                 <div className="flex items-center gap-2">
-                  <Tag className="h-4 w-4 text-rose-500" />
-                  <h2 className="text-sm font-bold text-white">Categorias de Produtos</h2>
+                  <Tag className="h-4 w-4 text-rosa-forte escuro:text-[#ff7fae]" />
+                  <h2 className="text-sm font-bold text-tinta escuro:text-[#f1ecf8]">Categorias de Produtos</h2>
                 </div>
-                <span className="text-[10px] text-slate-400">{categorias.length} cadastradas</span>
+                <span className="text-[10px] text-tinta-suave escuro:text-[#b6adc8]">{categorias.length} cadastradas</span>
               </div>
 
               <form onSubmit={handleAdicionarCategoria} className="flex gap-2">
@@ -2623,11 +3114,11 @@ export default function PaginaDashboardAdmin() {
                   value={novaCategoriaLabel}
                   onChange={(e) => setNovaCategoriaLabel(e.target.value)}
                   placeholder="Nome da nova categoria (ex: Pijamas)..."
-                  className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500"
+                  className="flex-1 bg-[#faf7fc] escuro:bg-[#120f1a] border border-linha escuro:border-[#372f47] rounded-xl px-3 py-2 text-xs text-tinta escuro:text-[#f1ecf8] focus:outline-none focus:border-rosa"
                 />
                 <button
                   type="submit"
-                  className="flex items-center gap-1.5 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs px-4 py-2 rounded-xl transition-colors shrink-0"
+                  className="flex items-center gap-1.5 bg-rosa-forte hover:bg-[#b0164f] text-white font-bold text-xs px-4 py-2 rounded-xl transition-colors shrink-0"
                 >
                   <Plus className="h-4 w-4" /> Adicionar
                 </button>
@@ -2637,11 +3128,11 @@ export default function PaginaDashboardAdmin() {
                 {categorias.map((cat) => (
                   <div
                     key={cat.value}
-                    className="flex items-center justify-between bg-slate-950 border border-slate-800/80 rounded-xl px-3 py-2.5 text-xs"
+                    className="flex items-center justify-between bg-[#faf7fc] escuro:bg-[#120f1a] border border-linha escuro:border-[#372f47] rounded-xl px-3 py-2.5 text-xs"
                   >
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-white">{cat.label}</span>
-                      <span className="text-[10px] font-mono text-slate-500 bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
+                      <span className="font-semibold text-tinta escuro:text-[#f1ecf8]">{cat.label}</span>
+                      <span className="text-[10px] font-mono text-tinta-suave escuro:text-[#b6adc8] bg-white escuro:bg-[#1c1828] px-2 py-0.5 rounded border border-linha escuro:border-[#372f47]">
                         {cat.value}
                       </span>
                     </div>
@@ -2651,7 +3142,7 @@ export default function PaginaDashboardAdmin() {
                         e.stopPropagation()
                         handleDeletarCategoria(cat.value)
                       }}
-                      className="p-1 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors"
+                      className="p-1 text-tinta-suave escuro:text-[#b6adc8] hover:text-rosa-forte escuro:hover:text-[#ff7fae] hover:bg-[#fdf0f6] escuro:hover:bg-[#3a1d2c] rounded-lg transition-colors"
                       title="Excluir Categoria"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -2662,13 +3153,13 @@ export default function PaginaDashboardAdmin() {
             </div>
 
             {/* SEÇÃO: GERENCIAMENTO DE TAMANHOS */}
-            <div className="bg-slate-900 border border-slate-800 p-4 md:p-6 rounded-2xl space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div className="bg-white escuro:bg-[#1c1828] border border-linha escuro:border-[#372f47] p-4 md:p-6 rounded-2xl space-y-4">
+              <div className="flex items-center justify-between border-b border-linha escuro:border-[#372f47] pb-3">
                 <div className="flex items-center gap-2">
-                  <Package className="h-4 w-4 text-rose-500" />
-                  <h2 className="text-sm font-bold text-white">Tamanhos de Produtos</h2>
+                  <Package className="h-4 w-4 text-rosa-forte escuro:text-[#ff7fae]" />
+                  <h2 className="text-sm font-bold text-tinta escuro:text-[#f1ecf8]">Tamanhos de Produtos</h2>
                 </div>
-                <span className="text-[10px] text-slate-400">{opcoesTamanhos.length} cadastrados</span>
+                <span className="text-[10px] text-tinta-suave escuro:text-[#b6adc8]">{opcoesTamanhos.length} cadastrados</span>
               </div>
 
               <form onSubmit={handleAdicionarTamanho} className="flex gap-2">
@@ -2677,11 +3168,11 @@ export default function PaginaDashboardAdmin() {
                   value={novoTamanho}
                   onChange={(e) => setNovoTamanho(e.target.value)}
                   placeholder="Nome do novo tamanho (ex: 18, Extra G)..."
-                  className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500"
+                  className="flex-1 bg-[#faf7fc] escuro:bg-[#120f1a] border border-linha escuro:border-[#372f47] rounded-xl px-3 py-2 text-xs text-tinta escuro:text-[#f1ecf8] focus:outline-none focus:border-rosa"
                 />
                 <button
                   type="submit"
-                  className="flex items-center gap-1.5 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs px-4 py-2 rounded-xl transition-colors shrink-0"
+                  className="flex items-center gap-1.5 bg-rosa-forte hover:bg-[#b0164f] text-white font-bold text-xs px-4 py-2 rounded-xl transition-colors shrink-0"
                 >
                   <Plus className="h-4 w-4" /> Adicionar
                 </button>
@@ -2691,16 +3182,16 @@ export default function PaginaDashboardAdmin() {
                 {opcoesTamanhos.map((tam) => (
                   <div
                     key={tam.id}
-                    className="flex items-center gap-2 bg-slate-950 border border-slate-800/80 rounded-xl px-3 py-1.5 text-xs"
+                    className="flex items-center gap-2 bg-[#faf7fc] escuro:bg-[#120f1a] border border-linha escuro:border-[#372f47] rounded-xl px-3 py-1.5 text-xs"
                   >
-                    <span className="font-semibold text-white">{tam.nome}</span>
+                    <span className="font-semibold text-tinta escuro:text-[#f1ecf8]">{tam.nome}</span>
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation()
                         handleDeletarTamanho(tam)
                       }}
-                      className="p-1 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors"
+                      className="p-1 text-tinta-suave escuro:text-[#b6adc8] hover:text-rosa-forte escuro:hover:text-[#ff7fae] hover:bg-[#fdf0f6] escuro:hover:bg-[#3a1d2c] rounded-lg transition-colors"
                       title="Excluir Tamanho"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -2711,13 +3202,13 @@ export default function PaginaDashboardAdmin() {
             </div>
 
             {/* SEÇÃO: GERENCIAMENTO DE CORES */}
-            <div className="bg-slate-900 border border-slate-800 p-4 md:p-6 rounded-2xl space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div className="bg-white escuro:bg-[#1c1828] border border-linha escuro:border-[#372f47] p-4 md:p-6 rounded-2xl space-y-4">
+              <div className="flex items-center justify-between border-b border-linha escuro:border-[#372f47] pb-3">
                 <div className="flex items-center gap-2">
-                  <Palette className="h-4 w-4 text-rose-500" />
-                  <h2 className="text-sm font-bold text-white">Cores de Produtos</h2>
+                  <Palette className="h-4 w-4 text-rosa-forte escuro:text-[#ff7fae]" />
+                  <h2 className="text-sm font-bold text-tinta escuro:text-[#f1ecf8]">Cores de Produtos</h2>
                 </div>
-                <span className="text-[10px] text-slate-400">{opcoesCores.length} cadastradas</span>
+                <span className="text-[10px] text-tinta-suave escuro:text-[#b6adc8]">{opcoesCores.length} cadastradas</span>
               </div>
 
               <form onSubmit={handleAdicionarCor} className="flex gap-2">
@@ -2726,11 +3217,11 @@ export default function PaginaDashboardAdmin() {
                   value={novaCor}
                   onChange={(e) => setNovaCor(e.target.value)}
                   placeholder="Nome da nova cor (ex: Rosa Bebê, Azul Marinho)..."
-                  className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500"
+                  className="flex-1 bg-[#faf7fc] escuro:bg-[#120f1a] border border-linha escuro:border-[#372f47] rounded-xl px-3 py-2 text-xs text-tinta escuro:text-[#f1ecf8] focus:outline-none focus:border-rosa"
                 />
                 <button
                   type="submit"
-                  className="flex items-center gap-1.5 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs px-4 py-2 rounded-xl transition-colors shrink-0"
+                  className="flex items-center gap-1.5 bg-rosa-forte hover:bg-[#b0164f] text-white font-bold text-xs px-4 py-2 rounded-xl transition-colors shrink-0"
                 >
                   <Plus className="h-4 w-4" /> Adicionar
                 </button>
@@ -2740,16 +3231,16 @@ export default function PaginaDashboardAdmin() {
                 {opcoesCores.map((cor) => (
                   <div
                     key={cor.id}
-                    className="flex items-center gap-2 bg-slate-950 border border-slate-800/80 rounded-xl px-3 py-1.5 text-xs"
+                    className="flex items-center gap-2 bg-[#faf7fc] escuro:bg-[#120f1a] border border-linha escuro:border-[#372f47] rounded-xl px-3 py-1.5 text-xs"
                   >
-                    <span className="font-semibold text-white">{cor.nome}</span>
+                    <span className="font-semibold text-tinta escuro:text-[#f1ecf8]">{cor.nome}</span>
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation()
                         handleDeletarCor(cor)
                       }}
-                      className="p-1 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors"
+                      className="p-1 text-tinta-suave escuro:text-[#b6adc8] hover:text-rosa-forte escuro:hover:text-[#ff7fae] hover:bg-[#fdf0f6] escuro:hover:bg-[#3a1d2c] rounded-lg transition-colors"
                       title="Excluir Cor"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -2766,38 +3257,38 @@ export default function PaginaDashboardAdmin() {
       {/* MODAL ITENS DO PEDIDO */}
       {pedidoDetalhes && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-[100]">
-          <div className="bg-slate-900 border border-slate-800 w-full max-w-lg rounded-2xl p-4 md:p-6 space-y-6 shadow-2xl max-h-[85vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+          <div className="bg-white escuro:bg-[#1c1828] border border-linha escuro:border-[#372f47] w-full max-w-lg rounded-2xl p-4 md:p-6 space-y-6 shadow-2xl max-h-[85vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-linha escuro:border-[#372f47] pb-4">
               <div>
-                <h2 className="text-base font-bold text-white">Detalhes do Pedido</h2>
-                <p className="text-xs text-rose-400 font-mono font-semibold">#{pedidoDetalhes.id}</p>
+                <h2 className="text-base font-bold text-tinta escuro:text-[#f1ecf8]">Detalhes do Pedido</h2>
+                <p className="text-xs text-rosa-forte escuro:text-[#ff7fae] font-mono font-semibold">#{pedidoDetalhes.id}</p>
               </div>
-              <button type="button" onClick={() => setPedidoDetalhes(null)} className="text-slate-400 hover:text-white">
+              <button type="button" onClick={() => setPedidoDetalhes(null)} className="text-tinta-suave escuro:text-[#b6adc8] hover:text-tinta escuro:hover:text-[#f1ecf8]">
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             <div className="space-y-3">
-              <span className="text-xs font-semibold text-slate-400 uppercase">Itens Comprados</span>
-              <div className="divide-y divide-slate-800/60 max-h-60 overflow-y-auto pr-1">
+              <span className="text-xs font-semibold text-tinta-suave escuro:text-[#b6adc8] uppercase">Itens Comprados</span>
+              <div className="divide-y divide-linha escuro:divide-[#372f47] max-h-60 overflow-y-auto pr-1">
                 {pedidoDetalhes.itens.map((item) => (
                   <div key={item.id} className="py-3 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <img
                         src={item.produto?.imagemUrl || ""}
                         alt={item.produto?.nome || "Produto"}
-                        className="h-10 w-10 object-cover rounded-lg bg-slate-800 border border-slate-700 shrink-0"
+                        className="h-10 w-10 object-cover rounded-lg bg-[#f3eef8] escuro:bg-[#2a2438] border border-linha escuro:border-[#372f47] shrink-0"
                       />
                       <div>
-                        <span className="text-xs font-bold text-white block">{item.produto?.nome || "Produto Não Encontrado"}</span>
-                        <span className="text-[10px] text-slate-400">
+                        <span className="text-xs font-bold text-tinta escuro:text-[#f1ecf8] block">{item.produto?.nome || "Produto Não Encontrado"}</span>
+                        <span className="text-[10px] text-tinta-suave escuro:text-[#b6adc8]">
                           {item.quantidade}x {formatarMoeda(item.precoUnitario)}
                           {item.tamanho && ` (Tamanho: ${item.tamanho})`}
                           {item.cor && ` (Cor: ${item.cor})`}
                         </span>
                       </div>
                     </div>
-                    <span className="text-xs font-bold text-rose-400 shrink-0">
+                    <span className="text-xs font-bold text-rosa-forte escuro:text-[#ff7fae] shrink-0">
                       {formatarMoeda((item.quantidade || 0) * (item.precoUnitario || 0))}
                     </span>
                   </div>
@@ -2805,9 +3296,9 @@ export default function PaginaDashboardAdmin() {
               </div>
             </div>
 
-            <div className="border-t border-slate-800 pt-4 flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-300">Total Pago:</span>
-              <span className="text-base font-bold text-emerald-400">
+            <div className="border-t border-linha escuro:border-[#372f47] pt-4 flex items-center justify-between">
+              <span className="text-xs font-bold text-tinta escuro:text-[#f1ecf8]">Total Pago:</span>
+              <span className="text-base font-bold text-emerald-700 escuro:text-emerald-300">
                 {formatarMoeda(pedidoDetalhes.total)}
               </span>
             </div>
@@ -2818,43 +3309,43 @@ export default function PaginaDashboardAdmin() {
       {/* MODAL CADASTRAR OU EDITAR PRODUTO */}
       {modalProduto && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-[100]">
-          <div className="bg-slate-900 border border-slate-800 w-full max-w-lg rounded-2xl p-4 md:p-6 space-y-5 shadow-2xl max-h-[85vh] overflow-y-auto">
+          <div className="bg-white escuro:bg-[#1c1828] border border-linha escuro:border-[#372f47] w-full max-w-lg rounded-2xl p-4 md:p-6 space-y-5 shadow-2xl max-h-[85vh] overflow-y-auto">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-white">
+              <h2 className="text-lg font-bold text-tinta escuro:text-[#f1ecf8]">
                 {produtoEditando ? "Editar Produto e Estoque" : "Novo Produto"}
               </h2>
-              <button type="button" onClick={() => setModalProduto(false)} className="text-slate-400 hover:text-white">
+              <button type="button" onClick={() => setModalProduto(false)} className="text-tinta-suave escuro:text-[#b6adc8] hover:text-tinta escuro:hover:text-[#f1ecf8]">
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             <form onSubmit={handleSalvarProduto} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">Nome do Produto</label>
+                <label className="block text-xs font-medium text-tinta escuro:text-[#f1ecf8] mb-1">Nome do Produto</label>
                 <input
                   type="text"
                   required
                   value={formNome}
                   onChange={(e) => setFormNome(e.target.value)}
                   placeholder="Ex: Conjunto Infantil Verão"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-rose-500"
+                  className="w-full bg-[#faf7fc] escuro:bg-[#120f1a] border border-linha escuro:border-[#372f47] rounded-xl p-2.5 text-xs text-tinta escuro:text-[#f1ecf8] focus:outline-none focus:border-rosa"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">Descrição</label>
+                <label className="block text-xs font-medium text-tinta escuro:text-[#f1ecf8] mb-1">Descrição</label>
                 <textarea
                   rows={3}
                   value={formDesc}
                   onChange={(e) => setFormDesc(e.target.value)}
                   placeholder="Detalhes do tecido, estilo, lavagem..."
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-rose-500 resize-none"
+                  className="w-full bg-[#faf7fc] escuro:bg-[#120f1a] border border-linha escuro:border-[#372f47] rounded-xl p-2.5 text-xs text-tinta escuro:text-[#f1ecf8] focus:outline-none focus:border-rosa resize-none"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">Preço Normal (R$)</label>
+                  <label className="block text-xs font-medium text-tinta escuro:text-[#f1ecf8] mb-1">Preço Normal (R$)</label>
                   <input
                     type="number"
                     step="0.01"
@@ -2862,29 +3353,29 @@ export default function PaginaDashboardAdmin() {
                     value={formPreco}
                     onChange={(e) => setFormPreco(e.target.value)}
                     placeholder="89.90"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-rose-500"
+                    className="w-full bg-[#faf7fc] escuro:bg-[#120f1a] border border-linha escuro:border-[#372f47] rounded-xl p-2.5 text-xs text-tinta escuro:text-[#f1ecf8] focus:outline-none focus:border-rosa"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">Preço Promocional (Opcional)</label>
+                  <label className="block text-xs font-medium text-tinta escuro:text-[#f1ecf8] mb-1">Preço Promocional (Opcional)</label>
                   <input
                     type="number"
                     step="0.01"
                     value={formPrecoPromocional}
                     onChange={(e) => setFormPrecoPromocional(e.target.value)}
                     placeholder="Ex: 69.90"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-rose-500"
+                    className="w-full bg-[#faf7fc] escuro:bg-[#120f1a] border border-linha escuro:border-[#372f47] rounded-xl p-2.5 text-xs text-tinta escuro:text-[#f1ecf8] focus:outline-none focus:border-rosa"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">Estoque Total</label>
+                <label className="block text-xs font-medium text-tinta escuro:text-[#f1ecf8] mb-1">Estoque Total</label>
                 {(formTamanhos.length > 0 || formCores.length > 0) ? (
-                  <div className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-sm text-emerald-400 font-extrabold flex items-center justify-between">
+                  <div className="w-full bg-[#faf7fc] escuro:bg-[#120f1a] border border-linha escuro:border-[#372f47] rounded-xl p-2.5 text-sm text-emerald-700 escuro:text-emerald-300 font-extrabold flex items-center justify-between">
                     <span>{totalEstoqueCalculado} unidades</span>
-                    <span className="text-[10px] text-slate-500 font-normal">(Somado das Variações)</span>
+                    <span className="text-[10px] text-tinta-suave escuro:text-[#b6adc8] font-normal">(Somado das Variações)</span>
                   </div>
                 ) : (
                   <input
@@ -2893,21 +3384,21 @@ export default function PaginaDashboardAdmin() {
                     value={formEstoqueManual}
                     onChange={(e) => setFormEstoqueManual(e.target.value)}
                     placeholder="Quantidade em estoque..."
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-emerald-400 font-bold focus:outline-none focus:border-rose-500"
+                    className="w-full bg-[#faf7fc] escuro:bg-[#120f1a] border border-linha escuro:border-[#372f47] rounded-xl p-2.5 text-xs text-emerald-700 escuro:text-emerald-300 font-bold focus:outline-none focus:border-rosa"
                   />
                 )}
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">Gênero</label>
+                <label className="block text-xs font-medium text-tinta escuro:text-[#f1ecf8] mb-1">Gênero</label>
                 <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => setFormGenero("masculino")}
                     className={`py-2.5 px-4 rounded-xl text-xs font-bold border transition-all ${
                       formGenero === "masculino"
-                        ? "bg-rose-600 text-white border-rose-500 shadow-lg shadow-rose-600/20"
-                        : "bg-slate-950 text-slate-400 border-slate-800 hover:border-slate-700 hover:text-white"
+                        ? "bg-rosa-forte text-white border-rosa shadow-lg shadow-rose-600/20"
+                        : "bg-[#faf7fc] escuro:bg-[#120f1a] text-tinta-suave escuro:text-[#b6adc8] border-linha escuro:border-[#372f47] hover:border-linha escuro:hover:border-[#372f47] hover:text-tinta escuro:hover:text-[#f1ecf8]"
                     }`}
                   >
                     Masculino
@@ -2917,8 +3408,8 @@ export default function PaginaDashboardAdmin() {
                     onClick={() => setFormGenero("feminino")}
                     className={`py-2.5 px-4 rounded-xl text-xs font-bold border transition-all ${
                       formGenero === "feminino"
-                        ? "bg-rose-600 text-white border-rose-500 shadow-lg shadow-rose-600/20"
-                        : "bg-slate-950 text-slate-400 border-slate-800 hover:border-slate-700 hover:text-white"
+                        ? "bg-rosa-forte text-white border-rosa shadow-lg shadow-rose-600/20"
+                        : "bg-[#faf7fc] escuro:bg-[#120f1a] text-tinta-suave escuro:text-[#b6adc8] border-linha escuro:border-[#372f47] hover:border-linha escuro:hover:border-[#372f47] hover:text-tinta escuro:hover:text-[#f1ecf8]"
                     }`}
                   >
                     Feminino
@@ -2928,8 +3419,8 @@ export default function PaginaDashboardAdmin() {
                     onClick={() => setFormGenero("unissex")}
                     className={`py-2.5 px-4 rounded-xl text-xs font-bold border transition-all ${
                       formGenero === "unissex"
-                        ? "bg-rose-600 text-white border-rose-500 shadow-lg shadow-rose-600/20"
-                        : "bg-slate-950 text-slate-400 border-slate-800 hover:border-slate-700 hover:text-white"
+                        ? "bg-rosa-forte text-white border-rosa shadow-lg shadow-rose-600/20"
+                        : "bg-[#faf7fc] escuro:bg-[#120f1a] text-tinta-suave escuro:text-[#b6adc8] border-linha escuro:border-[#372f47] hover:border-linha escuro:hover:border-[#372f47] hover:text-tinta escuro:hover:text-[#f1ecf8]"
                     }`}
                   >
                     Unissex
@@ -2939,13 +3430,13 @@ export default function PaginaDashboardAdmin() {
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-medium text-slate-300 flex items-center gap-1.5">
-                    <Tag className="h-3.5 w-3.5 text-rose-500" /> Categoria do Produto
+                  <label className="text-xs font-medium text-tinta escuro:text-[#f1ecf8] flex items-center gap-1.5">
+                    <Tag className="h-3.5 w-3.5 text-rosa-forte escuro:text-[#ff7fae]" /> Categoria do Produto
                   </label>
                   <button
                     type="button"
                     onClick={() => setModalGerenciarCategorias(true)}
-                    className="text-[11px] font-bold text-rose-400 hover:text-rose-300 flex items-center gap-1 hover:underline"
+                    className="text-[11px] font-bold text-rosa-forte escuro:text-[#ff7fae] hover:text-rosa-forte escuro:hover:text-[#ff7fae] flex items-center gap-1 hover:underline"
                   >
                     <FolderPlus className="h-3 w-3" /> Gerenciar Categorias
                   </button>
@@ -2953,7 +3444,7 @@ export default function PaginaDashboardAdmin() {
                 <select
                   value={formCategoria}
                   onChange={(e) => setFormCategoria(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-rose-500 cursor-pointer font-medium"
+                  className="w-full bg-[#faf7fc] escuro:bg-[#120f1a] border border-linha escuro:border-[#372f47] rounded-xl p-2.5 text-xs text-tinta escuro:text-[#f1ecf8] focus:outline-none focus:border-rosa cursor-pointer font-medium"
                 >
                   {categorias.map((opcao) => (
                     <option key={opcao.value} value={opcao.value}>
@@ -2965,8 +3456,8 @@ export default function PaginaDashboardAdmin() {
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-medium text-slate-300 flex items-center gap-1.5">
-                    <Baby className="h-3.5 w-3.5 text-rose-500" /> Faixa Etária
+                  <label className="text-xs font-medium text-tinta escuro:text-[#f1ecf8] flex items-center gap-1.5">
+                    <Baby className="h-3.5 w-3.5 text-rosa-forte escuro:text-[#ff7fae]" /> Faixa Etária
                   </label>
 
                   <button
@@ -2981,7 +3472,7 @@ export default function PaginaDashboardAdmin() {
                           : [...TODAS_FAIXAS_ETARIAS]
                       )
                     }}
-                    className="text-[10px] font-bold text-rose-400 hover:text-rose-300 transition-colors"
+                    className="text-[10px] font-bold text-rosa-forte escuro:text-[#ff7fae] hover:text-rosa-forte escuro:hover:text-[#ff7fae] transition-colors"
                   >
                     {formFaixaEtaria.length === TODAS_FAIXAS_ETARIAS.length
                       ? "Desmarcar todas"
@@ -2989,11 +3480,11 @@ export default function PaginaDashboardAdmin() {
                   </button>
                 </div>
 
-                <p className="text-[10px] text-slate-500 mb-2">
+                <p className="text-[10px] text-tinta-suave escuro:text-[#b6adc8] mb-2">
                   Selecione uma ou mais faixas de idade para este produto.
                 </p>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl border border-slate-800 bg-slate-950 p-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl border border-linha escuro:border-[#372f47] bg-[#faf7fc] escuro:bg-[#120f1a] p-3">
                   {OPCOES_FAIXA_ETARIA.map((opcao) => {
                     const selecionada =
                       formFaixaEtaria.includes(opcao.value)
@@ -3003,8 +3494,8 @@ export default function PaginaDashboardAdmin() {
                         key={opcao.value}
                         className={`flex items-center gap-2.5 rounded-lg border px-3 py-2.5 cursor-pointer transition-colors ${
                           selecionada
-                            ? "border-rose-500/50 bg-rose-500/10 text-white"
-                            : "border-slate-800 bg-slate-900/60 text-slate-300 hover:border-slate-700"
+                            ? "border-rose-500/50 bg-[#fdf0f6] escuro:bg-[#3a1d2c] text-tinta escuro:text-[#f1ecf8]"
+                            : "border-linha escuro:border-[#372f47] bg-white escuro:bg-[#1c1828] text-tinta escuro:text-[#f1ecf8] hover:border-linha escuro:hover:border-[#372f47]"
                         }`}
                       >
                         <input
@@ -3032,13 +3523,13 @@ export default function PaginaDashboardAdmin() {
 
                 <div className="mt-2 min-h-[22px]">
                   {formFaixaEtaria.length === 0 ? (
-                    <span className="text-[10px] text-amber-400">
+                    <span className="text-[10px] text-amber-700 escuro:text-amber-300">
                       Nenhuma faixa selecionada.
                     </span>
                   ) : (
-                    <span className="text-[10px] text-slate-400">
+                    <span className="text-[10px] text-tinta-suave escuro:text-[#b6adc8]">
                       Selecionadas:{" "}
-                      <span className="text-slate-200 font-semibold">
+                      <span className="text-tinta escuro:text-[#f1ecf8] font-semibold">
                         {formatarFaixasEtarias(
                           formFaixaEtaria.join(",")
                         )}
@@ -3049,8 +3540,8 @@ export default function PaginaDashboardAdmin() {
               </div>
 
               <div>
-                <label className="text-xs font-medium text-slate-300 mb-1 flex items-center gap-1.5">
-                  <Tag className="h-3.5 w-3.5 text-rose-500" /> Estação do Produto
+                <label className="text-xs font-medium text-tinta escuro:text-[#f1ecf8] mb-1 flex items-center gap-1.5">
+                  <Tag className="h-3.5 w-3.5 text-rosa-forte escuro:text-[#ff7fae]" /> Estação do Produto
                 </label>
                 <select
                   value={formEstacao}
@@ -3059,7 +3550,7 @@ export default function PaginaDashboardAdmin() {
                       e.target.value as "" | "inverno" | "verao"
                     )
                   }
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-rose-500 cursor-pointer font-medium"
+                  className="w-full bg-[#faf7fc] escuro:bg-[#120f1a] border border-linha escuro:border-[#372f47] rounded-xl p-2.5 text-xs text-tinta escuro:text-[#f1ecf8] focus:outline-none focus:border-rosa cursor-pointer font-medium"
                 >
                   <option value="">Não definida</option>
                   <option value="inverno">Inverno</option>
@@ -3068,13 +3559,13 @@ export default function PaginaDashboardAdmin() {
               </div>
 
               <div>
-                <label className="text-xs font-medium text-slate-300 mb-1 flex items-center gap-1.5">
-                  <MapPin className="h-3.5 w-3.5 text-rose-500" /> Localização do Card na Loja
+                <label className="text-xs font-medium text-tinta escuro:text-[#f1ecf8] mb-1 flex items-center gap-1.5">
+                  <MapPin className="h-3.5 w-3.5 text-rosa-forte escuro:text-[#ff7fae]" /> Localização do Card na Loja
                 </label>
                 <select
                   value={formLocalCard}
                   onChange={(e) => setFormLocalCard(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-rose-500 cursor-pointer font-medium"
+                  className="w-full bg-[#faf7fc] escuro:bg-[#120f1a] border border-linha escuro:border-[#372f47] rounded-xl p-2.5 text-xs text-tinta escuro:text-[#f1ecf8] focus:outline-none focus:border-rosa cursor-pointer font-medium"
                 >
                   {OPCOES_LOCAIS.map((opcao) => (
                     <option key={opcao.value} value={opcao.value}>
@@ -3085,11 +3576,11 @@ export default function PaginaDashboardAdmin() {
               </div>
 
               <div className="space-y-3">
-                <label className="text-xs font-medium text-slate-300 flex items-center justify-between">
+                <label className="text-xs font-medium text-tinta escuro:text-[#f1ecf8] flex items-center justify-between">
                   <span className="flex items-center gap-1.5">
-                    <ImageIcon className="h-3.5 w-3.5 text-rose-500" /> Imagens do Produto ({formImagens.length})
+                    <ImageIcon className="h-3.5 w-3.5 text-rosa-forte escuro:text-[#ff7fae]" /> Imagens do Produto ({formImagens.length})
                   </span>
-                  <span className="text-[10px] text-slate-400">A 1ª imagem será a capa principal</span>
+                  <span className="text-[10px] text-tinta-suave escuro:text-[#b6adc8]">A 1ª imagem será a capa principal</span>
                 </label>
 
                 <input
@@ -3109,19 +3600,19 @@ export default function PaginaDashboardAdmin() {
                 />
 
                 {formImagens.length > 0 && (
-                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 bg-slate-950 p-3 rounded-xl border border-slate-800">
+                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 bg-[#faf7fc] escuro:bg-[#120f1a] p-3 rounded-xl border border-linha escuro:border-[#372f47]">
                     {formImagens.map((img, index) => (
-                      <div key={index} className="relative group h-20 rounded-lg overflow-hidden border border-slate-800 bg-slate-900">
+                      <div key={index} className="relative group h-20 rounded-lg overflow-hidden border border-linha escuro:border-[#372f47] bg-white escuro:bg-[#1c1828]">
                         <img src={img} alt={`Foto ${index + 1}`} className="w-full h-full object-cover" />
                         {index === 0 ? (
-                          <span className="absolute bottom-1 left-1 bg-rose-600 text-white text-[9px] px-1.5 py-0.5 rounded font-bold shadow flex items-center gap-1">
+                          <span className="absolute bottom-1 left-1 bg-rosa-forte text-white text-[9px] px-1.5 py-0.5 rounded font-bold shadow flex items-center gap-1">
                             <Star className="h-2.5 w-2.5 fill-white" /> Capa
                           </span>
                         ) : (
                           <button
                             type="button"
                             onClick={() => handleDefinirCapaImagem(index)}
-                            className="absolute bottom-1 left-1 bg-slate-900/80 hover:bg-rose-600 text-white text-[9px] px-1.5 py-0.5 rounded font-semibold transition-colors"
+                            className="absolute bottom-1 left-1 bg-white escuro:bg-[#1c1828] hover:bg-rosa-forte text-white text-[9px] px-1.5 py-0.5 rounded font-semibold transition-colors"
                             title="Definir como capa principal"
                           >
                             Tornar Capa
@@ -3133,7 +3624,7 @@ export default function PaginaDashboardAdmin() {
                             e.stopPropagation()
                             handleRemoverImagem(index)
                           }}
-                          className="absolute top-1 right-1 bg-rose-600/90 hover:bg-rose-500 text-white p-1 rounded-full opacity-90 transition-opacity"
+                          className="absolute top-1 right-1 bg-rosa-forte/90 hover:bg-[#b0164f] text-white p-1 rounded-full opacity-90 transition-opacity"
                           title="Remover imagem"
                         >
                           <X className="h-3 w-3" />
@@ -3147,28 +3638,28 @@ export default function PaginaDashboardAdmin() {
                   <button
                     type="button"
                     onClick={() => cameraInputRef.current?.click()}
-                    className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-800 bg-slate-950 p-3 text-center hover:border-rose-500 hover:bg-rose-500/5 transition-all group"
+                    className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-linha escuro:border-[#372f47] bg-[#faf7fc] escuro:bg-[#120f1a] p-3 text-center hover:border-rosa hover:bg-[#fdf0f6] escuro:hover:bg-[#3a1d2c] transition-all group"
                   >
-                    <div className="rounded-full bg-rose-500/10 p-2 text-rose-500 group-hover:scale-110 transition-transform">
+                    <div className="rounded-full bg-[#fdf0f6] escuro:bg-[#3a1d2c] p-2 text-rosa-forte escuro:text-[#ff7fae] group-hover:scale-110 transition-transform">
                       <Camera className="h-4 w-4" />
                     </div>
                     <div>
-                      <span className="text-xs font-bold text-white block">Tirar Foto</span>
-                      <span className="text-[10px] text-slate-400">Câmera do celular</span>
+                      <span className="text-xs font-bold text-tinta escuro:text-[#f1ecf8] block">Tirar Foto</span>
+                      <span className="text-[10px] text-tinta-suave escuro:text-[#b6adc8]">Câmera do celular</span>
                     </div>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-800 bg-slate-950 p-3 text-center hover:border-rose-500 hover:bg-rose-500/5 transition-all group"
+                    className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-linha escuro:border-[#372f47] bg-[#faf7fc] escuro:bg-[#120f1a] p-3 text-center hover:border-rosa hover:bg-[#fdf0f6] escuro:hover:bg-[#3a1d2c] transition-all group"
                   >
-                    <div className="rounded-full bg-rose-500/10 p-2 text-rose-500 group-hover:scale-110 transition-transform">
+                    <div className="rounded-full bg-[#fdf0f6] escuro:bg-[#3a1d2c] p-2 text-rosa-forte escuro:text-[#ff7fae] group-hover:scale-110 transition-transform">
                       <Upload className="h-4 w-4" />
                     </div>
                     <div>
-                      <span className="text-xs font-bold text-white block">Enviar Arquivo</span>
-                      <span className="text-[10px] text-slate-400">Galeria / PC</span>
+                      <span className="text-xs font-bold text-tinta escuro:text-[#f1ecf8] block">Enviar Arquivo</span>
+                      <span className="text-[10px] text-tinta-suave escuro:text-[#b6adc8]">Galeria / PC</span>
                     </div>
                   </button>
                 </div>
@@ -3179,12 +3670,12 @@ export default function PaginaDashboardAdmin() {
                     value={novaUrlImagem}
                     onChange={(e) => setNovaUrlImagem(e.target.value)}
                     placeholder="Ou cole a URL de uma imagem..."
-                    className="flex-1 bg-slate-950 border border-slate-800 rounded-xl p-2 text-[11px] text-white placeholder-slate-500 focus:outline-none focus:border-rose-500"
+                    className="flex-1 bg-[#faf7fc] escuro:bg-[#120f1a] border border-linha escuro:border-[#372f47] rounded-xl p-2 text-[11px] text-tinta escuro:text-[#f1ecf8] placeholder-tinta-suave/70 focus:outline-none focus:border-rosa"
                   />
                   <button
                     type="button"
                     onClick={handleAdicionarUrlImagem}
-                    className="bg-slate-800 hover:bg-slate-700 text-white px-3 py-2 rounded-xl text-xs font-bold transition-colors shrink-0"
+                    className="bg-[#f3eef8] escuro:bg-[#2a2438] hover:bg-[#e2d8ef] escuro:hover:bg-[#3a3249] text-tinta escuro:text-[#f1ecf8] px-3 py-2 rounded-xl text-xs font-bold transition-colors shrink-0"
                   >
                     Adicionar URL
                   </button>
@@ -3192,33 +3683,33 @@ export default function PaginaDashboardAdmin() {
               </div>
 
               {/* CONTROLE DE TAMANHOS DO PRODUTO */}
-              <div className="space-y-3 bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+              <div className="space-y-3 bg-[#faf7fc] escuro:bg-[#120f1a] p-3.5 rounded-xl border border-linha escuro:border-[#372f47]">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-                    <Package className="h-3.5 w-3.5 text-rose-500" />
+                  <label className="text-xs font-bold text-tinta escuro:text-[#f1ecf8] flex items-center gap-1.5">
+                    <Package className="h-3.5 w-3.5 text-rosa-forte escuro:text-[#ff7fae]" />
                     Tamanhos Selecionados ({formTamanhos.length})
                   </label>
                   <button
                     type="button"
                     onClick={() => setModalGerenciarTamanhos(true)}
-                    className="text-[11px] font-bold text-rose-400 hover:text-rose-300 flex items-center gap-1 hover:underline"
+                    className="text-[11px] font-bold text-rosa-forte escuro:text-[#ff7fae] hover:text-rosa-forte escuro:hover:text-[#ff7fae] flex items-center gap-1 hover:underline"
                   >
                     <FolderPlus className="h-3 w-3" /> Gerenciar Banco
                   </button>
                 </div>
 
                 {formTamanhos.length > 0 ? (
-                  <div className="flex flex-wrap gap-2 pb-1 border-b border-slate-800/80">
+                  <div className="flex flex-wrap gap-2 pb-1 border-b border-linha escuro:border-[#372f47]">
                     {formTamanhos.map((tam) => (
                       <span
                         key={tam}
-                        className="inline-flex items-center gap-1.5 bg-rose-600/20 text-rose-300 border border-rose-500/40 px-2.5 py-1 rounded-lg text-xs font-bold"
+                        className="inline-flex items-center gap-1.5 bg-rosa-forte/20 text-rosa-forte escuro:text-[#ff7fae] border border-rose-500/40 px-2.5 py-1 rounded-lg text-xs font-bold"
                       >
                         {tam}
                         <button
                           type="button"
                           onClick={() => handleRemoverTamanhoDoProduto(tam)}
-                          className="hover:text-white hover:bg-rose-600 rounded p-0.5 transition-colors"
+                          className="hover:text-white hover:bg-rosa-forte rounded p-0.5 transition-colors"
                           title={`Remover tamanho ${tam} do produto`}
                         >
                           <X className="h-3 w-3" />
@@ -3227,13 +3718,13 @@ export default function PaginaDashboardAdmin() {
                     ))}
                   </div>
                 ) : (
-                  <p className="text-[11px] text-slate-500 italic">
+                  <p className="text-[11px] text-tinta-suave escuro:text-[#b6adc8] italic">
                     Nenhum tamanho selecionado para este produto.
                   </p>
                 )}
 
                 <div>
-                  <span className="text-[11px] font-semibold text-slate-400 block mb-1.5">
+                  <span className="text-[11px] font-semibold text-tinta-suave escuro:text-[#b6adc8] block mb-1.5">
                     Puxar tamanhos do banco de dados:
                   </span>
                   <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto pr-1">
@@ -3246,8 +3737,8 @@ export default function PaginaDashboardAdmin() {
                           onClick={() => toggleTamanho(tam.nome)}
                           className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-all ${
                             selecionado
-                              ? "bg-rose-600 text-white border-rose-500 shadow-sm"
-                              : "bg-slate-900 text-slate-400 border-slate-800 hover:border-slate-700 hover:text-white"
+                              ? "bg-rosa-forte text-white border-rosa shadow-sm"
+                              : "bg-white escuro:bg-[#1c1828] text-tinta-suave escuro:text-[#b6adc8] border-linha escuro:border-[#372f47] hover:border-linha escuro:hover:border-[#372f47] hover:text-tinta escuro:hover:text-[#f1ecf8]"
                           }`}
                         >
                           {selecionado ? `✓ ${tam.nome}` : `+ ${tam.nome}`}
@@ -3257,8 +3748,8 @@ export default function PaginaDashboardAdmin() {
                   </div>
                 </div>
 
-                <div className="pt-2 border-t border-slate-800/80">
-                  <span className="text-[11px] font-semibold text-slate-400 block mb-1">
+                <div className="pt-2 border-t border-linha escuro:border-[#372f47]">
+                  <span className="text-[11px] font-semibold text-tinta-suave escuro:text-[#b6adc8] block mb-1">
                     Ou insira outro tamanho manualmente:
                   </span>
                   <div className="flex gap-2">
@@ -3267,12 +3758,12 @@ export default function PaginaDashboardAdmin() {
                       value={tamanhoManualInput}
                       onChange={(e) => setTamanhoManualInput(e.target.value)}
                       placeholder="Ex: 18, Extra G..."
-                      className="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-rose-500"
+                      className="flex-1 bg-white escuro:bg-[#1c1828] border border-linha escuro:border-[#372f47] rounded-xl px-3 py-1.5 text-xs text-tinta escuro:text-[#f1ecf8] focus:outline-none focus:border-rosa"
                     />
                     <button
                       type="button"
                       onClick={handleAdicionarTamanhoManualAoProduto}
-                      className="bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded-xl text-xs font-bold transition-colors shrink-0"
+                      className="bg-[#f3eef8] escuro:bg-[#2a2438] hover:bg-[#e2d8ef] escuro:hover:bg-[#3a3249] text-tinta escuro:text-[#f1ecf8] px-3 py-1.5 rounded-xl text-xs font-bold transition-colors shrink-0"
                     >
                       Adicionar
                     </button>
@@ -3282,14 +3773,14 @@ export default function PaginaDashboardAdmin() {
 
               {/* ESTOQUE POR TAMANHO */}
               {formTamanhos.length > 0 && formCores.length === 0 && (
-                <div className="space-y-3 bg-slate-950 p-3.5 rounded-xl border border-slate-800">
-                  <span className="text-xs font-bold text-slate-200 block">
+                <div className="space-y-3 bg-[#faf7fc] escuro:bg-[#120f1a] p-3.5 rounded-xl border border-linha escuro:border-[#372f47]">
+                  <span className="text-xs font-bold text-tinta escuro:text-[#f1ecf8] block">
                     Definir Quantidade por Tamanho
                   </span>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                     {formTamanhos.map((tam) => (
-                      <div key={tam} className="bg-slate-900 p-2 rounded-lg border border-slate-800">
-                        <label className="text-[11px] font-bold text-rose-400 block mb-1">
+                      <div key={tam} className="bg-white escuro:bg-[#1c1828] p-2 rounded-lg border border-linha escuro:border-[#372f47]">
+                        <label className="text-[11px] font-bold text-rosa-forte escuro:text-[#ff7fae] block mb-1">
                           Tamanho: {tam}
                         </label>
                         <input
@@ -3297,7 +3788,7 @@ export default function PaginaDashboardAdmin() {
                           min="0"
                           value={formEstoquePorTamanho[tam] ?? 0}
                           onChange={(e) => handleQtdTamanhoChange(tam, parseInt(e.target.value) || 0)}
-                          className="w-full bg-slate-950 border border-slate-800 rounded-lg p-1.5 text-xs text-emerald-400 font-bold focus:outline-none focus:border-rose-500 text-center"
+                          className="w-full bg-[#faf7fc] escuro:bg-[#120f1a] border border-linha escuro:border-[#372f47] rounded-lg p-1.5 text-xs text-emerald-700 escuro:text-emerald-300 font-bold focus:outline-none focus:border-rosa text-center"
                         />
                       </div>
                     ))}
@@ -3306,39 +3797,39 @@ export default function PaginaDashboardAdmin() {
               )}
 
               {formTamanhos.length > 0 && formCores.length > 0 && (
-                <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-3.5 py-2.5 text-[10px] text-slate-400">
-                  O estoque por tamanho deste produto é definido diretamente na <strong className="text-emerald-400">matriz Cor × Tamanho</strong> abaixo. Não é necessário informar novamente a quantidade por tamanho.
+                <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-3.5 py-2.5 text-[10px] text-tinta-suave escuro:text-[#b6adc8]">
+                  O estoque por tamanho deste produto é definido diretamente na <strong className="text-emerald-700 escuro:text-emerald-300">matriz Cor × Tamanho</strong> abaixo. Não é necessário informar novamente a quantidade por tamanho.
                 </div>
               )}
 
               {/* CONTROLE DE CORES DO PRODUTO */}
-              <div className="space-y-3 bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+              <div className="space-y-3 bg-[#faf7fc] escuro:bg-[#120f1a] p-3.5 rounded-xl border border-linha escuro:border-[#372f47]">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-                    <Palette className="h-3.5 w-3.5 text-rose-500" />
+                  <label className="text-xs font-bold text-tinta escuro:text-[#f1ecf8] flex items-center gap-1.5">
+                    <Palette className="h-3.5 w-3.5 text-rosa-forte escuro:text-[#ff7fae]" />
                     Cores Selecionadas ({formCores.length})
                   </label>
                   <button
                     type="button"
                     onClick={() => setModalGerenciarCores(true)}
-                    className="text-[11px] font-bold text-rose-400 hover:text-rose-300 flex items-center gap-1 hover:underline"
+                    className="text-[11px] font-bold text-rosa-forte escuro:text-[#ff7fae] hover:text-rosa-forte escuro:hover:text-[#ff7fae] flex items-center gap-1 hover:underline"
                   >
                     <FolderPlus className="h-3 w-3" /> Gerenciar Banco
                   </button>
                 </div>
 
                 {formCores.length > 0 ? (
-                  <div className="flex flex-wrap gap-2 pb-1 border-b border-slate-800/80">
+                  <div className="flex flex-wrap gap-2 pb-1 border-b border-linha escuro:border-[#372f47]">
                     {formCores.map((cor) => (
                       <span
                         key={cor}
-                        className="inline-flex items-center gap-1.5 bg-rose-600/20 text-rose-300 border border-rose-500/40 px-2.5 py-1 rounded-lg text-xs font-bold"
+                        className="inline-flex items-center gap-1.5 bg-rosa-forte/20 text-rosa-forte escuro:text-[#ff7fae] border border-rose-500/40 px-2.5 py-1 rounded-lg text-xs font-bold"
                       >
                         {cor}
                         <button
                           type="button"
                           onClick={() => handleRemoverCorDoProduto(cor)}
-                          className="hover:text-white hover:bg-rose-600 rounded p-0.5 transition-colors"
+                          className="hover:text-white hover:bg-rosa-forte rounded p-0.5 transition-colors"
                           title={`Remover cor ${cor} do produto`}
                         >
                           <X className="h-3 w-3" />
@@ -3347,13 +3838,13 @@ export default function PaginaDashboardAdmin() {
                     ))}
                   </div>
                 ) : (
-                  <p className="text-[11px] text-slate-500 italic">
+                  <p className="text-[11px] text-tinta-suave escuro:text-[#b6adc8] italic">
                     Nenhuma cor selecionada para este produto.
                   </p>
                 )}
 
                 <div>
-                  <span className="text-[11px] font-semibold text-slate-400 block mb-1.5">
+                  <span className="text-[11px] font-semibold text-tinta-suave escuro:text-[#b6adc8] block mb-1.5">
                     Puxar cores do banco de dados:
                   </span>
                   <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto pr-1">
@@ -3366,8 +3857,8 @@ export default function PaginaDashboardAdmin() {
                           onClick={() => toggleCor(cor.nome)}
                           className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-all ${
                             selecionada
-                              ? "bg-rose-600 text-white border-rose-500 shadow-sm"
-                              : "bg-slate-900 text-slate-400 border-slate-800 hover:border-slate-700 hover:text-white"
+                              ? "bg-rosa-forte text-white border-rosa shadow-sm"
+                              : "bg-white escuro:bg-[#1c1828] text-tinta-suave escuro:text-[#b6adc8] border-linha escuro:border-[#372f47] hover:border-linha escuro:hover:border-[#372f47] hover:text-tinta escuro:hover:text-[#f1ecf8]"
                           }`}
                         >
                           {selecionada ? `✓ ${cor.nome}` : `+ ${cor.nome}`}
@@ -3377,8 +3868,8 @@ export default function PaginaDashboardAdmin() {
                   </div>
                 </div>
 
-                <div className="pt-2 border-t border-slate-800/80">
-                  <span className="text-[11px] font-semibold text-slate-400 block mb-1">
+                <div className="pt-2 border-t border-linha escuro:border-[#372f47]">
+                  <span className="text-[11px] font-semibold text-tinta-suave escuro:text-[#b6adc8] block mb-1">
                     Ou insira outra cor manualmente:
                   </span>
                   <div className="flex gap-2">
@@ -3387,12 +3878,12 @@ export default function PaginaDashboardAdmin() {
                       value={corManualInput}
                       onChange={(e) => setCorManualInput(e.target.value)}
                       placeholder="Ex: Rosa Bebê, Azul Marinho..."
-                      className="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-rose-500"
+                      className="flex-1 bg-white escuro:bg-[#1c1828] border border-linha escuro:border-[#372f47] rounded-xl px-3 py-1.5 text-xs text-tinta escuro:text-[#f1ecf8] focus:outline-none focus:border-rosa"
                     />
                     <button
                       type="button"
                       onClick={handleAdicionarCorManualAoProduto}
-                      className="bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded-xl text-xs font-bold transition-colors shrink-0"
+                      className="bg-[#f3eef8] escuro:bg-[#2a2438] hover:bg-[#e2d8ef] escuro:hover:bg-[#3a3249] text-tinta escuro:text-[#f1ecf8] px-3 py-1.5 rounded-xl text-xs font-bold transition-colors shrink-0"
                     >
                       Adicionar
                     </button>
@@ -3402,12 +3893,12 @@ export default function PaginaDashboardAdmin() {
 
               {/* FOTO POR COR */}
               {formCores.length > 0 && (
-                <div className="space-y-3 bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+                <div className="space-y-3 bg-[#faf7fc] escuro:bg-[#120f1a] p-3.5 rounded-xl border border-linha escuro:border-[#372f47]">
                   <div>
-                    <span className="text-xs font-bold text-slate-200 block">
+                    <span className="text-xs font-bold text-tinta escuro:text-[#f1ecf8] block">
                       Foto de cada Cor
                     </span>
-                    <p className="text-[10px] text-slate-500 mt-1">
+                    <p className="text-[10px] text-tinta-suave escuro:text-[#b6adc8] mt-1">
                       Cadastre uma foto específica para cada cor. Quando o cliente selecionar a cor, essa imagem poderá ser mostrada no produto.
                     </p>
                   </div>
@@ -3418,13 +3909,13 @@ export default function PaginaDashboardAdmin() {
                       const inputId = `imagem-cor-${cor.replace(/[^a-zA-Z0-9-_]/g, "-")}`
 
                       return (
-                        <div key={cor} className="bg-slate-900 rounded-xl border border-slate-800 p-3">
+                        <div key={cor} className="bg-white escuro:bg-[#1c1828] rounded-xl border border-linha escuro:border-[#372f47] p-3">
                           <div className="flex items-center justify-between gap-3 mb-2">
                             <div>
-                              <span className="text-[11px] font-bold text-rose-400 block">
+                              <span className="text-[11px] font-bold text-rosa-forte escuro:text-[#ff7fae] block">
                                 Cor: {cor}
                               </span>
-                              <span className="text-[10px] text-slate-500">
+                              <span className="text-[10px] text-tinta-suave escuro:text-[#b6adc8]">
                                 {imagemCor ? "Foto cadastrada" : "Sem foto específica"}
                               </span>
                             </div>
@@ -3433,7 +3924,7 @@ export default function PaginaDashboardAdmin() {
                               <button
                                 type="button"
                                 onClick={() => handleRemoverImagemCor(cor)}
-                                className="text-[10px] font-bold text-rose-400 hover:text-rose-300"
+                                className="text-[10px] font-bold text-rosa-forte escuro:text-[#ff7fae] hover:text-rosa-forte escuro:hover:text-[#ff7fae]"
                               >
                                 Remover foto
                               </button>
@@ -3441,7 +3932,7 @@ export default function PaginaDashboardAdmin() {
                           </div>
 
                           <div className="flex flex-col sm:flex-row gap-3">
-                            <div className="h-28 w-28 rounded-xl overflow-hidden border border-slate-800 bg-slate-950 shrink-0 flex items-center justify-center">
+                            <div className="h-28 w-28 rounded-xl overflow-hidden border border-linha escuro:border-[#372f47] bg-[#faf7fc] escuro:bg-[#120f1a] shrink-0 flex items-center justify-center">
                               {imagemCor ? (
                                 <img
                                   src={imagemCor}
@@ -3449,7 +3940,7 @@ export default function PaginaDashboardAdmin() {
                                   className="w-full h-full object-cover"
                                 />
                               ) : (
-                                <ImageIcon className="h-7 w-7 text-slate-700" />
+                                <ImageIcon className="h-7 w-7 text-tinta-suave/50 escuro:text-[#b6adc8]/50" />
                               )}
                             </div>
 
@@ -3464,10 +3955,10 @@ export default function PaginaDashboardAdmin() {
 
                               <label
                                 htmlFor={inputId}
-                                className="w-full flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-800 bg-slate-950 p-3 text-center hover:border-rose-500 hover:bg-rose-500/5 transition-all cursor-pointer"
+                                className="w-full flex items-center justify-center gap-2 rounded-xl border border-dashed border-linha escuro:border-[#372f47] bg-[#faf7fc] escuro:bg-[#120f1a] p-3 text-center hover:border-rosa hover:bg-[#fdf0f6] escuro:hover:bg-[#3a1d2c] transition-all cursor-pointer"
                               >
-                                <Upload className="h-4 w-4 text-rose-500" />
-                                <span className="text-xs font-bold text-white">
+                                <Upload className="h-4 w-4 text-rosa-forte escuro:text-[#ff7fae]" />
+                                <span className="text-xs font-bold text-tinta escuro:text-[#f1ecf8]">
                                   Escolher foto da cor
                                 </span>
                               </label>
@@ -3477,7 +3968,7 @@ export default function PaginaDashboardAdmin() {
                                 value={imagemCor.startsWith("data:") ? "" : imagemCor}
                                 onChange={(e) => handleImagemCorUrlChange(cor, e.target.value)}
                                 placeholder="Ou cole a URL da foto..."
-                                className="w-full bg-slate-950 border border-slate-800 rounded-xl p-2 text-[11px] text-white placeholder-slate-500 focus:outline-none focus:border-rose-500"
+                                className="w-full bg-[#faf7fc] escuro:bg-[#120f1a] border border-linha escuro:border-[#372f47] rounded-xl p-2 text-[11px] text-tinta escuro:text-[#f1ecf8] placeholder-tinta-suave/70 focus:outline-none focus:border-rosa"
                               />
                             </div>
                           </div>
@@ -3490,34 +3981,34 @@ export default function PaginaDashboardAdmin() {
 
               {/* ESTOQUE POR COR E TAMANHO */}
               {formCores.length > 0 && formTamanhos.length > 0 && (
-                <div className="space-y-3 bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+                <div className="space-y-3 bg-[#faf7fc] escuro:bg-[#120f1a] p-3.5 rounded-xl border border-linha escuro:border-[#372f47]">
                   <div>
-                    <span className="text-xs font-bold text-slate-200 block">
+                    <span className="text-xs font-bold text-tinta escuro:text-[#f1ecf8] block">
                       Estoque por Cor e Tamanho
                     </span>
-                    <p className="text-[10px] text-slate-500 mt-1">
+                    <p className="text-[10px] text-tinta-suave escuro:text-[#b6adc8] mt-1">
                       Informe exatamente quantas unidades existem de cada cor em cada tamanho. O estoque total será calculado automaticamente pela soma da matriz.
                     </p>
                   </div>
 
-                  <div className="overflow-x-auto rounded-xl border border-slate-800">
+                  <div className="overflow-x-auto rounded-xl border border-linha escuro:border-[#372f47]">
                     <table className="w-full min-w-max text-xs border-collapse">
                       <thead>
-                        <tr className="bg-slate-900">
-                          <th className="sticky left-0 z-10 bg-slate-900 border-b border-r border-slate-800 px-3 py-2.5 text-left text-[10px] uppercase tracking-wider text-slate-400">
+                        <tr className="bg-white escuro:bg-[#1c1828]">
+                          <th className="sticky left-0 z-10 bg-white escuro:bg-[#1c1828] border-b border-r border-linha escuro:border-[#372f47] px-3 py-2.5 text-left text-[10px] uppercase tracking-wider text-tinta-suave escuro:text-[#b6adc8]">
                             Cor \ Tamanho
                           </th>
                           {formTamanhos.map((tam) => (
-                            <th key={tam} className="border-b border-slate-800 px-3 py-2.5 text-center text-[10px] uppercase tracking-wider text-slate-400">
+                            <th key={tam} className="border-b border-linha escuro:border-[#372f47] px-3 py-2.5 text-center text-[10px] uppercase tracking-wider text-tinta-suave escuro:text-[#b6adc8]">
                               {tam}
                             </th>
                           ))}
-                          <th className="border-b border-l border-slate-800 px-3 py-2.5 text-center text-[10px] uppercase tracking-wider text-rose-400">
+                          <th className="border-b border-l border-linha escuro:border-[#372f47] px-3 py-2.5 text-center text-[10px] uppercase tracking-wider text-rosa-forte escuro:text-[#ff7fae]">
                             Total
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-800/70">
+                      <tbody className="divide-y divide-linha escuro:divide-[#372f47]">
                         {formCores.map((cor) => {
                           const totalCor = formTamanhos.reduce(
                             (total, tam) => total + obterEstoqueDaMatriz(cor, tam),
@@ -3525,9 +4016,9 @@ export default function PaginaDashboardAdmin() {
                           )
 
                           return (
-                            <tr key={cor} className="bg-slate-950">
-                              <td className="sticky left-0 z-10 bg-slate-950 border-r border-slate-800 px-3 py-2">
-                                <span className="font-bold text-rose-400 whitespace-nowrap">{cor}</span>
+                            <tr key={cor} className="bg-[#faf7fc] escuro:bg-[#120f1a]">
+                              <td className="sticky left-0 z-10 bg-[#faf7fc] escuro:bg-[#120f1a] border-r border-linha escuro:border-[#372f47] px-3 py-2">
+                                <span className="font-bold text-rosa-forte escuro:text-[#ff7fae] whitespace-nowrap">{cor}</span>
                               </td>
 
                               {formTamanhos.map((tam) => (
@@ -3543,13 +4034,13 @@ export default function PaginaDashboardAdmin() {
                                         Number.parseInt(e.target.value, 10) || 0
                                       )
                                     }
-                                    className="w-16 bg-slate-900 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-emerald-400 font-bold text-center focus:outline-none focus:border-rose-500"
+                                    className="w-16 bg-white escuro:bg-[#1c1828] border border-linha escuro:border-[#372f47] rounded-lg px-2 py-1.5 text-xs text-emerald-700 escuro:text-emerald-300 font-bold text-center focus:outline-none focus:border-rosa"
                                     aria-label={`Estoque da cor ${cor} no tamanho ${tam}`}
                                   />
                                 </td>
                               ))}
 
-                              <td className="border-l border-slate-800 px-3 py-2 text-center font-black text-emerald-400">
+                              <td className="border-l border-linha escuro:border-[#372f47] px-3 py-2 text-center font-black text-emerald-700 escuro:text-emerald-300">
                                 {totalCor}
                               </td>
                             </tr>
@@ -3557,8 +4048,8 @@ export default function PaginaDashboardAdmin() {
                         })}
                       </tbody>
                       <tfoot>
-                        <tr className="bg-slate-900">
-                          <td className="sticky left-0 z-10 bg-slate-900 border-r border-slate-800 px-3 py-2.5 text-[10px] font-bold uppercase text-slate-400">
+                        <tr className="bg-white escuro:bg-[#1c1828]">
+                          <td className="sticky left-0 z-10 bg-white escuro:bg-[#1c1828] border-r border-linha escuro:border-[#372f47] px-3 py-2.5 text-[10px] font-bold uppercase text-tinta-suave escuro:text-[#b6adc8]">
                             Total por tamanho
                           </td>
                           {formTamanhos.map((tam) => {
@@ -3567,12 +4058,12 @@ export default function PaginaDashboardAdmin() {
                               0
                             )
                             return (
-                              <td key={tam} className="px-3 py-2.5 text-center text-emerald-400 font-black">
+                              <td key={tam} className="px-3 py-2.5 text-center text-emerald-700 escuro:text-emerald-300 font-black">
                                 {totalTamanho}
                               </td>
                             )
                           })}
-                          <td className="border-l border-slate-800 px-3 py-2.5 text-center text-white font-black">
+                          <td className="border-l border-linha escuro:border-[#372f47] px-3 py-2.5 text-center text-tinta escuro:text-[#f1ecf8] font-black">
                             {totalEstoqueCalculado}
                           </td>
                         </tr>
@@ -3584,19 +4075,19 @@ export default function PaginaDashboardAdmin() {
 
               {/* ESTOQUE POR COR SEM TAMANHO */}
               {formCores.length > 0 && formTamanhos.length === 0 && (
-                <div className="space-y-3 bg-slate-950 p-3.5 rounded-xl border border-slate-800">
+                <div className="space-y-3 bg-[#faf7fc] escuro:bg-[#120f1a] p-3.5 rounded-xl border border-linha escuro:border-[#372f47]">
                   <div>
-                    <span className="text-xs font-bold text-slate-200 block">
+                    <span className="text-xs font-bold text-tinta escuro:text-[#f1ecf8] block">
                       Definir Quantidade por Cor
                     </span>
-                    <p className="text-[10px] text-slate-500 mt-1">
+                    <p className="text-[10px] text-tinta-suave escuro:text-[#b6adc8] mt-1">
                       Como este produto não possui tamanhos, informe o estoque total de cada cor.
                     </p>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                     {formCores.map((cor) => (
-                      <div key={cor} className="bg-slate-900 p-2 rounded-lg border border-slate-800">
-                        <label className="text-[11px] font-bold text-rose-400 block mb-1">
+                      <div key={cor} className="bg-white escuro:bg-[#1c1828] p-2 rounded-lg border border-linha escuro:border-[#372f47]">
+                        <label className="text-[11px] font-bold text-rosa-forte escuro:text-[#ff7fae] block mb-1">
                           Cor: {cor}
                         </label>
                         <input
@@ -3609,7 +4100,7 @@ export default function PaginaDashboardAdmin() {
                               Number.parseInt(e.target.value, 10) || 0
                             )
                           }
-                          className="w-full bg-slate-950 border border-slate-800 rounded-lg p-1.5 text-xs text-emerald-400 font-bold focus:outline-none focus:border-rose-500 text-center"
+                          className="w-full bg-[#faf7fc] escuro:bg-[#120f1a] border border-linha escuro:border-[#372f47] rounded-lg p-1.5 text-xs text-emerald-700 escuro:text-emerald-300 font-bold focus:outline-none focus:border-rosa text-center"
                         />
                       </div>
                     ))}
@@ -3617,18 +4108,18 @@ export default function PaginaDashboardAdmin() {
                 </div>
               )}
 
-              <div className="pt-4 border-t border-slate-800 flex justify-end gap-3">
+              <div className="pt-4 border-t border-linha escuro:border-[#372f47] flex justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => setModalProduto(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-800 text-slate-400 hover:text-white text-xs font-semibold"
+                  className="px-4 py-2.5 rounded-xl border border-linha escuro:border-[#372f47] text-tinta-suave escuro:text-[#b6adc8] hover:text-tinta escuro:hover:text-[#f1ecf8] text-xs font-semibold"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={salvandoProduto}
-                  className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition-colors shadow-lg shadow-rose-600/20 flex items-center gap-2 disabled:opacity-50"
+                  className="px-5 py-2.5 rounded-xl bg-rosa-forte hover:bg-[#b0164f] text-white text-xs font-bold transition-colors shadow-lg shadow-rose-600/20 flex items-center gap-2 disabled:opacity-50"
                 >
                   {salvandoProduto && <Loader2 className="h-4 w-4 animate-spin" />}
                   {produtoEditando ? "Salvar Alterações" : "Cadastrar Produto"}
@@ -3642,12 +4133,12 @@ export default function PaginaDashboardAdmin() {
       {/* MODAL GERENCIAR CATEGORIAS */}
       {modalGerenciarCategorias && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-[110]">
-          <div className="bg-slate-900 border border-slate-800 w-full max-w-md rounded-2xl p-4 md:p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <Tag className="h-4 w-4 text-rose-500" /> Gerenciar Categorias da Loja
+          <div className="bg-white escuro:bg-[#1c1828] border border-linha escuro:border-[#372f47] w-full max-w-md rounded-2xl p-4 md:p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-linha escuro:border-[#372f47] pb-3">
+              <h3 className="text-sm font-bold text-tinta escuro:text-[#f1ecf8] flex items-center gap-2">
+                <Tag className="h-4 w-4 text-rosa-forte escuro:text-[#ff7fae]" /> Gerenciar Categorias da Loja
               </h3>
-              <button type="button" onClick={() => setModalGerenciarCategorias(false)} className="text-slate-400 hover:text-white">
+              <button type="button" onClick={() => setModalGerenciarCategorias(false)} className="text-tinta-suave escuro:text-[#b6adc8] hover:text-tinta escuro:hover:text-[#f1ecf8]">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -3658,11 +4149,11 @@ export default function PaginaDashboardAdmin() {
                 value={novaCategoriaLabel}
                 onChange={(e) => setNovaCategoriaLabel(e.target.value)}
                 placeholder="Nome da categoria (ex: Pijamas)..."
-                className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500"
+                className="flex-1 bg-[#faf7fc] escuro:bg-[#120f1a] border border-linha escuro:border-[#372f47] rounded-xl px-3 py-2 text-xs text-tinta escuro:text-[#f1ecf8] focus:outline-none focus:border-rosa"
               />
               <button
                 type="submit"
-                className="bg-rose-600 hover:bg-rose-500 text-white px-3 py-2 rounded-xl text-xs font-bold transition-colors shrink-0"
+                className="bg-rosa-forte hover:bg-[#b0164f] text-white px-3 py-2 rounded-xl text-xs font-bold transition-colors shrink-0"
               >
                 Adicionar
               </button>
@@ -3670,12 +4161,12 @@ export default function PaginaDashboardAdmin() {
 
             <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
               {categorias.map((cat) => (
-                <div key={cat.value} className="flex items-center justify-between bg-slate-950 p-2.5 rounded-xl border border-slate-800 text-xs">
-                  <span className="font-semibold text-white">{cat.label}</span>
+                <div key={cat.value} className="flex items-center justify-between bg-[#faf7fc] escuro:bg-[#120f1a] p-2.5 rounded-xl border border-linha escuro:border-[#372f47] text-xs">
+                  <span className="font-semibold text-tinta escuro:text-[#f1ecf8]">{cat.label}</span>
                   <button
                     type="button"
                     onClick={() => handleDeletarCategoria(cat.value)}
-                    className="p-1 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors"
+                    className="p-1 text-tinta-suave escuro:text-[#b6adc8] hover:text-rosa-forte escuro:hover:text-[#ff7fae] hover:bg-[#fdf0f6] escuro:hover:bg-[#3a1d2c] rounded-lg transition-colors"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -3689,12 +4180,12 @@ export default function PaginaDashboardAdmin() {
       {/* MODAL GERENCIAR TAMANHOS */}
       {modalGerenciarTamanhos && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-[110]">
-          <div className="bg-slate-900 border border-slate-800 w-full max-w-md rounded-2xl p-4 md:p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <Package className="h-4 w-4 text-rose-500" /> Gerenciar Banco de Tamanhos
+          <div className="bg-white escuro:bg-[#1c1828] border border-linha escuro:border-[#372f47] w-full max-w-md rounded-2xl p-4 md:p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-linha escuro:border-[#372f47] pb-3">
+              <h3 className="text-sm font-bold text-tinta escuro:text-[#f1ecf8] flex items-center gap-2">
+                <Package className="h-4 w-4 text-rosa-forte escuro:text-[#ff7fae]" /> Gerenciar Banco de Tamanhos
               </h3>
-              <button type="button" onClick={() => setModalGerenciarTamanhos(false)} className="text-slate-400 hover:text-white">
+              <button type="button" onClick={() => setModalGerenciarTamanhos(false)} className="text-tinta-suave escuro:text-[#b6adc8] hover:text-tinta escuro:hover:text-[#f1ecf8]">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -3705,11 +4196,11 @@ export default function PaginaDashboardAdmin() {
                 value={novoTamanho}
                 onChange={(e) => setNovoTamanho(e.target.value)}
                 placeholder="Nome do tamanho (ex: 18)..."
-                className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500"
+                className="flex-1 bg-[#faf7fc] escuro:bg-[#120f1a] border border-linha escuro:border-[#372f47] rounded-xl px-3 py-2 text-xs text-tinta escuro:text-[#f1ecf8] focus:outline-none focus:border-rosa"
               />
               <button
                 type="submit"
-                className="bg-rose-600 hover:bg-rose-500 text-white px-3 py-2 rounded-xl text-xs font-bold transition-colors shrink-0"
+                className="bg-rosa-forte hover:bg-[#b0164f] text-white px-3 py-2 rounded-xl text-xs font-bold transition-colors shrink-0"
               >
                 Adicionar
               </button>
@@ -3717,12 +4208,12 @@ export default function PaginaDashboardAdmin() {
 
             <div className="max-h-60 overflow-y-auto flex flex-wrap gap-2 pr-1">
               {opcoesTamanhos.map((tam) => (
-                <div key={tam.id} className="flex items-center gap-2 bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-xl text-xs">
-                  <span className="font-semibold text-white">{tam.nome}</span>
+                <div key={tam.id} className="flex items-center gap-2 bg-[#faf7fc] escuro:bg-[#120f1a] border border-linha escuro:border-[#372f47] px-3 py-1.5 rounded-xl text-xs">
+                  <span className="font-semibold text-tinta escuro:text-[#f1ecf8]">{tam.nome}</span>
                   <button
                     type="button"
                     onClick={() => handleDeletarTamanho(tam)}
-                    className="p-0.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded transition-colors"
+                    className="p-0.5 text-tinta-suave escuro:text-[#b6adc8] hover:text-rosa-forte escuro:hover:text-[#ff7fae] hover:bg-[#fdf0f6] escuro:hover:bg-[#3a1d2c] rounded transition-colors"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -3736,12 +4227,12 @@ export default function PaginaDashboardAdmin() {
       {/* MODAL GERENCIAR CORES */}
       {modalGerenciarCores && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-[110]">
-          <div className="bg-slate-900 border border-slate-800 w-full max-w-md rounded-2xl p-4 md:p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <Palette className="h-4 w-4 text-rose-500" /> Gerenciar Banco de Cores
+          <div className="bg-white escuro:bg-[#1c1828] border border-linha escuro:border-[#372f47] w-full max-w-md rounded-2xl p-4 md:p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-linha escuro:border-[#372f47] pb-3">
+              <h3 className="text-sm font-bold text-tinta escuro:text-[#f1ecf8] flex items-center gap-2">
+                <Palette className="h-4 w-4 text-rosa-forte escuro:text-[#ff7fae]" /> Gerenciar Banco de Cores
               </h3>
-              <button type="button" onClick={() => setModalGerenciarCores(false)} className="text-slate-400 hover:text-white">
+              <button type="button" onClick={() => setModalGerenciarCores(false)} className="text-tinta-suave escuro:text-[#b6adc8] hover:text-tinta escuro:hover:text-[#f1ecf8]">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -3752,11 +4243,11 @@ export default function PaginaDashboardAdmin() {
                 value={novaCor}
                 onChange={(e) => setNovaCor(e.target.value)}
                 placeholder="Nome da cor (ex: Rosa Bebê)..."
-                className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500"
+                className="flex-1 bg-[#faf7fc] escuro:bg-[#120f1a] border border-linha escuro:border-[#372f47] rounded-xl px-3 py-2 text-xs text-tinta escuro:text-[#f1ecf8] focus:outline-none focus:border-rosa"
               />
               <button
                 type="submit"
-                className="bg-rose-600 hover:bg-rose-500 text-white px-3 py-2 rounded-xl text-xs font-bold transition-colors shrink-0"
+                className="bg-rosa-forte hover:bg-[#b0164f] text-white px-3 py-2 rounded-xl text-xs font-bold transition-colors shrink-0"
               >
                 Adicionar
               </button>
@@ -3764,12 +4255,12 @@ export default function PaginaDashboardAdmin() {
 
             <div className="max-h-60 overflow-y-auto flex flex-wrap gap-2 pr-1">
               {opcoesCores.map((cor) => (
-                <div key={cor.id} className="flex items-center gap-2 bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-xl text-xs">
-                  <span className="font-semibold text-white">{cor.nome}</span>
+                <div key={cor.id} className="flex items-center gap-2 bg-[#faf7fc] escuro:bg-[#120f1a] border border-linha escuro:border-[#372f47] px-3 py-1.5 rounded-xl text-xs">
+                  <span className="font-semibold text-tinta escuro:text-[#f1ecf8]">{cor.nome}</span>
                   <button
                     type="button"
                     onClick={() => handleDeletarCor(cor)}
-                    className="p-0.5 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded transition-colors"
+                    className="p-0.5 text-tinta-suave escuro:text-[#b6adc8] hover:text-rosa-forte escuro:hover:text-[#ff7fae] hover:bg-[#fdf0f6] escuro:hover:bg-[#3a1d2c] rounded transition-colors"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -3783,21 +4274,21 @@ export default function PaginaDashboardAdmin() {
       {/* MODAL CONFIRMAÇÃO EXCLUSÃO DE PRODUTO */}
       {produtoParaExcluir && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-[120]">
-          <div className="bg-slate-900 border border-slate-800 w-full max-w-sm rounded-2xl p-6 text-center space-y-4 shadow-2xl">
-            <div className="h-12 w-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-500 flex items-center justify-center mx-auto">
+          <div className="bg-white escuro:bg-[#1c1828] border border-linha escuro:border-[#372f47] w-full max-w-sm rounded-2xl p-6 text-center space-y-4 shadow-2xl">
+            <div className="h-12 w-12 rounded-2xl bg-[#fdf0f6] escuro:bg-[#3a1d2c] border border-rose-500/20 text-rosa-forte escuro:text-[#ff7fae] flex items-center justify-center mx-auto">
               <AlertTriangle className="h-6 w-6" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-white">Excluir Produto?</h3>
-              <p className="text-xs text-slate-400 mt-1">
-                Você tem certeza que deseja excluir <span className="text-white font-semibold">"{produtoParaExcluir.nome}"</span>? Esta ação é irreversible.
+              <h3 className="text-base font-bold text-tinta escuro:text-[#f1ecf8]">Excluir Produto?</h3>
+              <p className="text-xs text-tinta-suave escuro:text-[#b6adc8] mt-1">
+                Você tem certeza que deseja excluir <span className="text-tinta escuro:text-[#f1ecf8] font-semibold">"{produtoParaExcluir.nome}"</span>? Esta ação é irreversible.
               </p>
             </div>
             <div className="flex gap-3 pt-2">
               <button
                 type="button"
                 onClick={() => setProdutoParaExcluir(null)}
-                className="flex-1 py-2.5 rounded-xl border border-slate-800 text-slate-400 hover:text-white text-xs font-semibold"
+                className="flex-1 py-2.5 rounded-xl border border-linha escuro:border-[#372f47] text-tinta-suave escuro:text-[#b6adc8] hover:text-tinta escuro:hover:text-[#f1ecf8] text-xs font-semibold"
               >
                 Cancelar
               </button>
@@ -3805,7 +4296,7 @@ export default function PaginaDashboardAdmin() {
                 type="button"
                 onClick={handleConfirmarExclusao}
                 disabled={deletandoProduto}
-                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition-colors shadow-lg shadow-rose-600/20 flex items-center justify-center gap-2"
+                className="flex-1 py-2.5 rounded-xl bg-rosa-forte hover:bg-[#b0164f] text-white text-xs font-bold transition-colors shadow-lg shadow-rose-600/20 flex items-center justify-center gap-2"
               >
                 {deletandoProduto && <Loader2 className="h-4 w-4 animate-spin" />}
                 Excluir
@@ -3818,21 +4309,21 @@ export default function PaginaDashboardAdmin() {
       {/* MODAL CONFIRMAÇÃO EXCLUSÃO DE CLIENTE */}
       {clienteParaExcluir && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-[120]">
-          <div className="bg-slate-900 border border-slate-800 w-full max-w-sm rounded-2xl p-6 text-center space-y-4 shadow-2xl">
-            <div className="h-12 w-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-500 flex items-center justify-center mx-auto">
+          <div className="bg-white escuro:bg-[#1c1828] border border-linha escuro:border-[#372f47] w-full max-w-sm rounded-2xl p-6 text-center space-y-4 shadow-2xl">
+            <div className="h-12 w-12 rounded-2xl bg-[#fdf0f6] escuro:bg-[#3a1d2c] border border-rose-500/20 text-rosa-forte escuro:text-[#ff7fae] flex items-center justify-center mx-auto">
               <AlertTriangle className="h-6 w-6" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-white">Excluir Conta do Cliente?</h3>
-              <p className="text-xs text-slate-400 mt-1">
-                Tem certeza que deseja remover o usuário <span className="text-white font-semibold">"{clienteParaExcluir.nome}"</span>?
+              <h3 className="text-base font-bold text-tinta escuro:text-[#f1ecf8]">Excluir Conta do Cliente?</h3>
+              <p className="text-xs text-tinta-suave escuro:text-[#b6adc8] mt-1">
+                Tem certeza que deseja remover o usuário <span className="text-tinta escuro:text-[#f1ecf8] font-semibold">"{clienteParaExcluir.nome}"</span>?
               </p>
             </div>
             <div className="flex gap-3 pt-2">
               <button
                 type="button"
                 onClick={() => setClienteParaExcluir(null)}
-                className="flex-1 py-2.5 rounded-xl border border-slate-800 text-slate-400 hover:text-white text-xs font-semibold"
+                className="flex-1 py-2.5 rounded-xl border border-linha escuro:border-[#372f47] text-tinta-suave escuro:text-[#b6adc8] hover:text-tinta escuro:hover:text-[#f1ecf8] text-xs font-semibold"
               >
                 Cancelar
               </button>
@@ -3840,7 +4331,7 @@ export default function PaginaDashboardAdmin() {
                 type="button"
                 onClick={handleConfirmarExclusaoCliente}
                 disabled={deletandoCliente}
-                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition-colors shadow-lg shadow-rose-600/20 flex items-center justify-center gap-2"
+                className="flex-1 py-2.5 rounded-xl bg-rosa-forte hover:bg-[#b0164f] text-white text-xs font-bold transition-colors shadow-lg shadow-rose-600/20 flex items-center justify-center gap-2"
               >
                 {deletandoCliente && <Loader2 className="h-4 w-4 animate-spin" />}
                 Excluir Conta
@@ -3853,13 +4344,13 @@ export default function PaginaDashboardAdmin() {
       {/* MODAL CONFIRMAÇÃO EXCLUSÃO DE PEDIDO */}
       {pedidoParaExcluir && (
         <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-[120]">
-          <div className="bg-slate-900 border border-slate-800 w-full max-w-sm rounded-2xl p-6 text-center space-y-4 shadow-2xl">
-            <div className="h-12 w-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-500 flex items-center justify-center mx-auto">
+          <div className="bg-white escuro:bg-[#1c1828] border border-linha escuro:border-[#372f47] w-full max-w-sm rounded-2xl p-6 text-center space-y-4 shadow-2xl">
+            <div className="h-12 w-12 rounded-2xl bg-[#fdf0f6] escuro:bg-[#3a1d2c] border border-rose-500/20 text-rosa-forte escuro:text-[#ff7fae] flex items-center justify-center mx-auto">
               <AlertTriangle className="h-6 w-6" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-white">Excluir Pedido e Devolver Itens?</h3>
-              <p className="text-xs text-slate-400 mt-1">
+              <h3 className="text-base font-bold text-tinta escuro:text-[#f1ecf8]">Excluir Pedido e Devolver Itens?</h3>
+              <p className="text-xs text-tinta-suave escuro:text-[#b6adc8] mt-1">
                 Ao excluir este pedido, os itens serão automaticamente estornados para o estoque dos produtos.
               </p>
             </div>
@@ -3867,7 +4358,7 @@ export default function PaginaDashboardAdmin() {
               <button
                 type="button"
                 onClick={() => setPedidoParaExcluir(null)}
-                className="flex-1 py-2.5 rounded-xl border border-slate-800 text-slate-400 hover:text-white text-xs font-semibold"
+                className="flex-1 py-2.5 rounded-xl border border-linha escuro:border-[#372f47] text-tinta-suave escuro:text-[#b6adc8] hover:text-tinta escuro:hover:text-[#f1ecf8] text-xs font-semibold"
               >
                 Cancelar
               </button>
@@ -3875,7 +4366,7 @@ export default function PaginaDashboardAdmin() {
                 type="button"
                 onClick={handleConfirmarExclusaoPedido}
                 disabled={deletandoPedido}
-                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition-colors shadow-lg shadow-rose-600/20 flex items-center justify-center gap-2"
+                className="flex-1 py-2.5 rounded-xl bg-rosa-forte hover:bg-[#b0164f] text-white text-xs font-bold transition-colors shadow-lg shadow-rose-600/20 flex items-center justify-center gap-2"
               >
                 {deletandoPedido && <Loader2 className="h-4 w-4 animate-spin" />}
                 Excluir Venda

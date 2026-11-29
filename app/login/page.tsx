@@ -2,7 +2,8 @@
 
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
+import Link from "next/link"
+import { Nuvem, Balao, Estrela, Coracao } from "@/components/Enfeites";
 import { ArrowLeft, Lock, Mail, User, Loader2, Sparkles, Eye, EyeOff, ShoppingBag, ShieldCheck } from "lucide-react";
 
 function FormularioLogin() {
@@ -10,7 +11,9 @@ function FormularioLogin() {
   const searchParams = useSearchParams();
 
   const redirectParam = searchParams.get("redirect") || searchParams.get("redirectTo");
-  const redirectUrl = redirectParam && redirectParam.startsWith("/") ? redirectParam : "/catalogo";
+  // Só aceita caminhos do próprio site ("//outro-site.com" e "/\outro" levariam para fora)
+  const redirectUrl =
+    redirectParam && /^\/(?![\/\\])/.test(redirectParam) ? redirectParam : "/catalogo";
 
   const [isCadastro, setIsCadastro] = useState(false);
   const [nome, setNome] = useState("");
@@ -112,54 +115,54 @@ function FormularioLogin() {
 
   if (checandoSessao) {
     return (
-      <div className="flex h-[60vh] flex-col items-center justify-center gap-3 bg-stone-50/70">
-        <Loader2 className="h-8 w-8 animate-spin text-red-600" />
-        <p className="text-xs font-semibold text-stone-500">Verificando sessão...</p>
+      <div className="flex h-[60vh] flex-col items-center justify-center gap-3 bg-[#faf7fc]/70">
+        <Loader2 className="h-8 w-8 animate-spin text-rosa-forte" />
+        <p className="text-xs font-semibold text-tinta-suave">Verificando sessão...</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-stone-50/70 px-4 py-8 lg:py-12 font-sans text-stone-800 relative overflow-hidden">
+    <div className="flex justify-center bg-[#fdf6fa] px-4 py-8 lg:py-14 font-sans text-tinta relative overflow-hidden">
       {/* Background Orbs */}
-      <div className="absolute top-10 left-[-8%] w-[600px] h-[600px] bg-red-500/10 rounded-full blur-[140px] pointer-events-none" />
-      <div className="absolute top-1/3 right-[-8%] w-[600px] h-[600px] bg-rose-500/10 rounded-full blur-[140px] pointer-events-none" />
-      <div className="absolute bottom-1/4 left-1/4 w-[500px] h-[500px] bg-red-600/10 rounded-full blur-[140px] pointer-events-none" />
-
-      {/* Top Gradient Accent */}
-      <div className="absolute top-0 left-0 h-1.5 w-full bg-gradient-to-r from-red-500 via-rose-500 to-orange-500" />
+      <div className="absolute top-10 left-[-8%] w-[600px] h-[600px] bg-ceu/20 rounded-full blur-[140px] pointer-events-none" />
+      <div className="absolute top-1/3 right-[-8%] w-[600px] h-[600px] bg-rosa/20 rounded-full blur-[140px] pointer-events-none" />
+      <div className="absolute bottom-1/4 left-1/4 w-[500px] h-[500px] bg-rosa-forte/10 rounded-full blur-[140px] pointer-events-none" />
 
       {/* Container Principal Ampliado */}
-      <div className="w-full max-w-6xl space-y-4 relative z-10">
+      <div className="w-full max-w-5xl space-y-4 relative z-10">
         <Link
           href="/catalogo"
-          className="inline-flex items-center gap-2 text-xs font-bold text-stone-500 hover:text-red-600 transition-colors"
+          className="inline-flex items-center gap-2 text-xs font-bold text-tinta-suave hover:text-rosa-forte transition-colors"
         >
           <ArrowLeft className="h-4 w-4" /> Voltar ao Catálogo
         </Link>
 
         {/* Outer Layout Container */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center bg-white/60 backdrop-blur-md rounded-3xl p-4 sm:p-6 lg:p-8 border border-red-500/10 shadow-2xl shadow-red-500/5">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center bg-white rounded-[32px] p-3 sm:p-4 lg:p-5 border border-linha shadow-[0_30px_80px_-40px_rgba(109,63,192,0.45)]">
           
           {/* Coluna Esquerda: Limpa com Cores Vibrantes */}
-          <div className="hidden lg:flex lg:col-span-6 flex-col justify-between h-full p-8 sm:p-10 rounded-2xl bg-gradient-to-br from-red-600 via-rose-500 to-orange-500 text-white shadow-xl relative overflow-hidden group">
+          <div className="hidden lg:flex lg:col-span-6 flex-col justify-between h-full p-8 sm:p-10 rounded-[26px] bg-gradient-to-br from-rosa-forte via-[#b5378f] to-lilas-forte text-white relative overflow-hidden group min-h-[520px]">
             
             {/* Detalhes visuais sutis no fundo */}
             <div className="absolute -top-12 -right-12 w-56 h-56 bg-amber-300/20 rounded-full blur-2xl group-hover:scale-125 transition-transform duration-700 pointer-events-none" />
-            <div className="absolute -bottom-16 -left-16 w-60 h-60 bg-red-800/30 rounded-full blur-3xl pointer-events-none" />
-            <div className="absolute bottom-6 right-6 text-white/10 font-black text-8xl select-none pointer-events-none rotate-12">
-              🛒
-            </div>
+            <div className="absolute -bottom-16 -left-16 w-60 h-60 bg-lilas-forte/40 rounded-full blur-3xl pointer-events-none" />
+            <div className="absolute -bottom-10 -right-10 h-48 w-48 rounded-full bg-ceu/40 blur-2xl pointer-events-none" />
+            <Nuvem className="absolute left-10 top-[66%] w-28 animate-flutuar-lento opacity-90" />
+            <Balao className="absolute right-12 top-[58%] w-12 animate-balao" cor="#ffd54f" />
+            <Balao className="absolute right-28 top-[63%] w-10 animate-balao" cor="#81d4fa" style={{ animationDelay: "1.4s" }} />
+            <Estrela className="absolute left-[48%] top-[72%] w-6 animate-piscar-estrela" />
+            <Coracao className="absolute right-10 top-10 w-7 animate-flutuar" cor="#f8bbd0" />
 
             <div className="space-y-6 relative z-10">
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/20 text-white text-xs font-bold w-fit backdrop-blur-md shadow-xs border border-white/20">
-                <Sparkles className="h-4 w-4 text-amber-200" /> Experiência Exclusiva
+                <Sparkles className="h-4 w-4 text-amber-200" /> JK Fashion Kids
               </div>
               <h2 className="text-3xl xl:text-4xl font-black tracking-tight leading-tight">
-                Sua jornada de compras mais simples, rápida e segura.
+                Que bom ter você por aqui!
               </h2>
-              <p className="text-xs xl:text-sm text-white/90 leading-relaxed font-medium max-w-md">
-                Acesse sua conta para visualizar seu histórico de pedidos, gerenciar suas preferências e ter acesso antecipado a ofertas exclusivas.
+              <p className="text-sm xl:text-base text-white/90 leading-relaxed font-medium max-w-md">
+                Com a sua conta você acompanha seus pedidos, guarda seus favoritos e finaliza as próximas compras bem mais rápido.
               </p>
             </div>
 
@@ -169,8 +172,8 @@ function FormularioLogin() {
                   <ShoppingBag className="h-5 w-5 text-white" />
                 </div>
                 <div>
-                  <h3 className="text-xs font-bold">Catálogo Amplo</h3>
-                  <p className="text-[10px] text-white/80">Produtos selecionados</p>
+                  <h3 className="text-sm font-bold">Seus pedidos</h3>
+                  <p className="text-xs text-white/80">Acompanhe cada etapa</p>
                 </div>
               </div>
 
@@ -179,8 +182,8 @@ function FormularioLogin() {
                   <ShieldCheck className="h-5 w-5 text-white" />
                 </div>
                 <div>
-                  <h3 className="text-xs font-bold">Compra Segura</h3>
-                  <p className="text-[10px] text-white/80">Proteção de dados</p>
+                  <h3 className="text-sm font-bold">Compra segura</h3>
+                  <p className="text-xs text-white/80">Seus dados protegidos</p>
                 </div>
               </div>
             </div>
@@ -188,23 +191,23 @@ function FormularioLogin() {
 
           {/* Coluna Direita: Formulário */}
           <div className="lg:col-span-6 w-full max-w-md mx-auto lg:max-w-none lg:p-4">
-            <div className="rounded-3xl border border-red-500/15 bg-white p-6 sm:p-8 shadow-xl shadow-red-500/5">
+            <div className="rounded-3xl bg-white p-5 sm:p-8">
               <div className="text-center space-y-2 mb-6">
-                <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-red-600 border border-red-100 shadow-xs">
-                  <Sparkles className="h-6 w-6 text-red-500" />
+                <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#fdf0f6] text-rosa-forte">
+                  <Sparkles className="h-6 w-6 text-rosa-forte" />
                 </div>
-                <h1 className="text-2xl font-black text-stone-900 tracking-tight">
-                  {isCadastro ? "Criar sua Conta" : "Bem-vindo de volta"}
+                <h1 className="text-2xl font-black text-tinta tracking-tight">
+                  {isCadastro ? "Criar sua conta" : "Entrar na sua conta"}
                 </h1>
-                <p className="text-xs text-stone-500 font-medium">
+                <p className="text-xs text-tinta-suave font-medium">
                   {isCadastro
                     ? "Preencha os dados abaixo para começar suas compras."
-                    : "Entre com seu e-mail e senha para acessar a plataforma."}
+                    : "Use seu e-mail e senha para continuar."}
                 </p>
               </div>
 
               {erro && (
-                <div className="mb-5 rounded-2xl border border-red-200 bg-red-50/80 p-3.5 text-center text-xs font-bold text-red-600 transition-all">
+                <div className="mb-5 rounded-2xl border border-red-200 bg-red-50/80 p-3.5 text-center text-xs font-bold text-rosa-forte transition-all">
                   {erro}
                 </div>
               )}
@@ -212,11 +215,11 @@ function FormularioLogin() {
               <form onSubmit={handleSubmit} className="space-y-4">
                 {isCadastro && (
                   <div className="space-y-1.5">
-                    <label className="block text-[11px] font-extrabold uppercase tracking-wider text-stone-700">
+                    <label className="block text-sm font-semibold text-tinta">
                       Nome Completo
                     </label>
                     <div className="relative">
-                      <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-stone-400">
+                      <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-tinta-suave">
                         <User className="h-4 w-4" />
                       </span>
                       <input
@@ -225,7 +228,7 @@ function FormularioLogin() {
                         disabled={carregando}
                         value={nome}
                         onChange={(e) => setNome(e.target.value)}
-                        className="w-full rounded-2xl border border-stone-200 bg-stone-50/50 py-3 pl-10 pr-4 text-xs font-semibold text-stone-900 placeholder-stone-400 transition-all focus:border-red-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-100 disabled:opacity-60"
+                        className="w-full rounded-2xl border border-linha bg-[#faf7fc]/50 py-3 pl-10 pr-4 text-xs font-semibold text-tinta placeholder-stone-400 transition-all focus:border-rosa-forte focus:bg-white focus:outline-none focus:ring-2 focus:ring-rosa/20 disabled:opacity-60"
                         placeholder="Seu nome completo"
                       />
                     </div>
@@ -233,11 +236,11 @@ function FormularioLogin() {
                 )}
 
                 <div className="space-y-1.5">
-                  <label className="block text-[11px] font-extrabold uppercase tracking-wider text-stone-700">
+                  <label className="block text-sm font-semibold text-tinta">
                     E-mail
                   </label>
                   <div className="relative">
-                    <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-stone-400">
+                    <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-tinta-suave">
                       <Mail className="h-4 w-4" />
                     </span>
                     <input
@@ -246,18 +249,18 @@ function FormularioLogin() {
                       disabled={carregando}
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="w-full rounded-2xl border border-stone-200 bg-stone-50/50 py-3 pl-10 pr-4 text-xs font-semibold text-stone-900 placeholder-stone-400 transition-all focus:border-red-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-100 disabled:opacity-60"
+                      className="w-full rounded-2xl border border-linha bg-[#faf7fc]/50 py-3 pl-10 pr-4 text-xs font-semibold text-tinta placeholder-stone-400 transition-all focus:border-rosa-forte focus:bg-white focus:outline-none focus:ring-2 focus:ring-rosa/20 disabled:opacity-60"
                       placeholder="seu@email.com"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-[11px] font-extrabold uppercase tracking-wider text-stone-700">
+                  <label className="block text-sm font-semibold text-tinta">
                     Senha
                   </label>
                   <div className="relative">
-                    <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-stone-400">
+                    <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-tinta-suave">
                       <Lock className="h-4 w-4" />
                     </span>
                     <input
@@ -266,13 +269,13 @@ function FormularioLogin() {
                       disabled={carregando}
                       value={senha}
                       onChange={(e) => setSenha(e.target.value)}
-                      className="w-full rounded-2xl border border-stone-200 bg-stone-50/50 py-3 pl-10 pr-10 text-xs font-semibold text-stone-900 placeholder-stone-400 transition-all focus:border-red-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-100 disabled:opacity-60"
+                      className="w-full rounded-2xl border border-linha bg-[#faf7fc]/50 py-3 pl-10 pr-10 text-xs font-semibold text-tinta placeholder-stone-400 transition-all focus:border-rosa-forte focus:bg-white focus:outline-none focus:ring-2 focus:ring-rosa/20 disabled:opacity-60"
                       placeholder="••••••••"
                     />
                     <button
                       type="button"
                       onClick={() => setMostrarSenha(!mostrarSenha)}
-                      className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-stone-400 hover:text-stone-600 transition-colors"
+                      className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-tinta-suave hover:text-tinta-suave transition-colors"
                       aria-label={mostrarSenha ? "Ocultar senha" : "Exibir senha"}
                     >
                       {mostrarSenha ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -283,7 +286,7 @@ function FormularioLogin() {
                 <button
                   type="submit"
                   disabled={carregando}
-                  className="w-full mt-3 flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 py-3.5 text-xs font-black uppercase tracking-wider text-white shadow-lg shadow-red-600/20 transition-all hover:from-red-700 hover:to-rose-700 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+                  className="btn-primario w-full mt-3 py-3.5 text-base"
                 >
                   {carregando ? (
                     <>
@@ -292,19 +295,19 @@ function FormularioLogin() {
                   ) : isCadastro ? (
                     "Criar Conta"
                   ) : (
-                    "Entrar na Conta"
+                    "Entrar na conta"
                   )}
                 </button>
               </form>
 
-              <div className="mt-6 text-center border-t border-stone-100 pt-5">
+              <div className="mt-6 text-center border-t border-linha pt-5">
                 <button
                   type="button"
                   onClick={() => {
                     setErro("");
                     setIsCadastro(!isCadastro);
                   }}
-                  className="text-xs font-bold text-red-600 hover:text-red-700 transition-colors cursor-pointer"
+                  className="text-xs font-bold text-rosa-forte hover:text-rosa-forte transition-colors cursor-pointer"
                 >
                   {isCadastro ? (
                     <>Já tem uma conta? <span className="underline underline-offset-4">Entrar</span></>
@@ -326,8 +329,8 @@ export default function PaginaLogin() {
   return (
     <Suspense
       fallback={
-        <div className="flex h-[70vh] items-center justify-center bg-stone-50/70">
-          <Loader2 className="h-8 w-8 animate-spin text-red-600" />
+        <div className="flex h-[70vh] items-center justify-center bg-[#faf7fc]/70">
+          <Loader2 className="h-8 w-8 animate-spin text-rosa-forte" />
         </div>
       }
     >

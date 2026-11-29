@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, Suspense } from "react";
 import Link from "next/link";
+import { tocarQuandoPuder, tocarSomCompra } from "@/lib/sons";
 import { useSearchParams } from "next/navigation";
 import { useCarrinho } from "@/lib/carrinho-context";
 import {
@@ -121,6 +122,18 @@ function ConteudoSucesso() {
 
         setConfirmacao(data);
 
+        // Comemoração da compra: uma vez por pedido (não repete ao recarregar).
+        // Não usa alreadyPaid: o webhook costuma confirmar antes do cliente voltar.
+        try {
+          const chaveSom = `jk-som-pedido-${data.orderId || orderId}`;
+          if (!sessionStorage.getItem(chaveSom)) {
+            sessionStorage.setItem(chaveSom, "1");
+            tocarQuandoPuder(tocarSomCompra);
+          }
+        } catch {
+          tocarQuandoPuder(tocarSomCompra);
+        }
+
         // O carrinho só é limpo depois que o servidor confirmou o pedido.
         try {
           if (limparCarrinho) {
@@ -156,12 +169,12 @@ function ConteudoSucesso() {
   if (carregando) {
     return (
       <main className="min-h-[70vh] flex items-center justify-center px-4 py-16">
-        <div className="w-full max-w-xl rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+        <div className="w-full max-w-xl rounded-3xl border border-linha bg-white p-8 text-center shadow-sm">
           <Loader2 className="mx-auto h-12 w-12 animate-spin text-emerald-600" />
-          <h1 className="mt-5 text-2xl font-black text-slate-900">
+          <h1 className="mt-5 text-2xl font-black text-tinta">
             Confirmando seu pagamento...
           </h1>
-          <p className="mt-2 text-sm leading-relaxed text-slate-500">
+          <p className="mt-2 text-sm leading-relaxed text-tinta-suave">
             Estamos verificando a transação e atualizando o estoque da loja.
           </p>
         </div>
@@ -174,29 +187,29 @@ function ConteudoSucesso() {
       <main className="min-h-[70vh] flex items-center justify-center px-4 py-16">
         <div className="w-full max-w-xl rounded-3xl border border-amber-200 bg-white p-8 text-center shadow-sm">
           <AlertCircle className="mx-auto h-12 w-12 text-amber-500" />
-          <h1 className="mt-5 text-2xl font-black text-slate-900">
+          <h1 className="mt-5 text-2xl font-black text-tinta">
             Não conseguimos concluir a confirmação
           </h1>
-          <p className="mt-3 text-sm leading-relaxed text-slate-600">
+          <p className="mt-3 text-sm leading-relaxed text-tinta-suave">
             {erro || "O pagamento não pôde ser confirmado neste momento."}
           </p>
 
           {orderId ? (
-            <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs text-slate-500">
-              Pedido: <strong className="text-slate-700">{orderId}</strong>
+            <p className="mt-4 rounded-xl bg-[#faf7fc] p-3 text-xs text-tinta-suave">
+              Pedido: <strong className="text-tinta">{orderId}</strong>
             </p>
           ) : null}
 
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
             <Link
               href="/"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-bold text-white transition hover:bg-slate-800"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-tinta px-5 py-3 text-sm font-bold text-white transition hover:bg-tinta"
             >
               <Home className="h-4 w-4" /> Voltar para a loja
             </Link>
             <Link
               href="/perfil"
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-5 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-linha px-5 py-3 text-sm font-bold text-tinta transition hover:bg-[#faf7fc]"
             >
               <User className="h-4 w-4" /> Minha conta
             </Link>
@@ -216,17 +229,17 @@ function ConteudoSucesso() {
       <div className="w-full max-w-2xl rounded-3xl border border-emerald-200 bg-white p-8 shadow-sm">
         <div className="text-center">
           <CheckCircle2 className="mx-auto h-16 w-16 text-emerald-600" />
-          <h1 className="mt-5 text-3xl font-black text-slate-900">
+          <h1 className="mt-5 text-3xl font-black text-tinta">
             Pagamento confirmado!
           </h1>
-          <p className="mt-2 text-sm leading-relaxed text-slate-600">
+          <p className="mt-2 text-sm leading-relaxed text-tinta-suave">
             Seu pedido foi confirmado com sucesso.
           </p>
         </div>
 
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-500">
+          <div className="rounded-2xl border border-linha bg-[#faf7fc] p-4">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-tinta-suave">
               <PackageCheck className="h-4 w-4" /> Estoque
             </div>
             <p className="mt-2 text-sm font-bold text-emerald-700">
@@ -234,48 +247,48 @@ function ConteudoSucesso() {
                 ? "Estoque local atualizado"
                 : "Pedido já estava confirmado"}
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-tinta-suave">
               {itensBaixados.length > 0
                 ? `${itensBaixados.length} item(ns) processado(s).`
                 : "Nenhuma nova baixa foi necessária."}
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-            <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+          <div className="rounded-2xl border border-linha bg-[#faf7fc] p-4">
+            <p className="text-xs font-bold uppercase tracking-wide text-tinta-suave">
               Pedido
             </p>
-            <p className="mt-2 break-all text-sm font-bold text-slate-800">
+            <p className="mt-2 break-all text-sm font-bold text-tinta">
               #{confirmacao.orderId || orderId}
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-tinta-suave">
               Forma: {confirmacao.pagamento?.captureMethod || captureMethod || "online"}
             </p>
           </div>
         </div>
 
         {itensBaixados.length > 0 ? (
-          <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-4">
-            <h2 className="text-sm font-black text-slate-900">
+          <div className="mt-5 rounded-2xl border border-linha bg-white p-4">
+            <h2 className="text-sm font-black text-tinta">
               Baixa de estoque realizada
             </h2>
             <div className="mt-3 space-y-2">
               {itensBaixados.map((item) => (
                 <div
                   key={item.itemId}
-                  className="flex flex-col gap-1 rounded-xl bg-slate-50 p-3 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-1 rounded-xl bg-[#faf7fc] p-3 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div>
-                    <p className="text-sm font-bold text-slate-800">
+                    <p className="text-sm font-bold text-tinta">
                       {item.produtoNome}
                     </p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-tinta-suave">
                       {item.quantidade} unidade(s)
                       {item.tamanho ? ` · Tam. ${item.tamanho}` : ""}
                       {item.cor ? ` · ${item.cor}` : ""}
                     </p>
                   </div>
-                  <div className="text-xs font-bold text-slate-600">
+                  <div className="text-xs font-bold text-tinta-suave">
                     {item.estoqueAntes} → {item.estoqueDepois} un.
                   </div>
                 </div>
@@ -289,7 +302,7 @@ function ConteudoSucesso() {
             href={confirmacao.pagamento?.receiptUrl || receiptUrl || "#"}
             target="_blank"
             rel="noreferrer"
-            className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 px-5 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
+            className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-linha px-5 py-3 text-sm font-bold text-tinta transition hover:bg-[#faf7fc]"
           >
             <ExternalLink className="h-4 w-4" /> Abrir comprovante de pagamento
           </a>
@@ -298,13 +311,13 @@ function ConteudoSucesso() {
         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
           <Link
             href="/"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-bold text-white transition hover:bg-slate-800"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-tinta px-5 py-3 text-sm font-bold text-white transition hover:bg-tinta"
           >
             <Home className="h-4 w-4" /> Voltar para a loja
           </Link>
           <Link
             href="/perfil"
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-5 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-linha px-5 py-3 text-sm font-bold text-tinta transition hover:bg-[#faf7fc]"
           >
             <User className="h-4 w-4" /> Minha conta
           </Link>

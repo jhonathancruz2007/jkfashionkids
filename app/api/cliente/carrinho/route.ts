@@ -2,32 +2,8 @@ import { NextResponse } from "next/server"
 import { cookies } from "next/headers"
 import { prisma } from "@/lib/prisma"
 import { jwtVerify } from "jose"
-
-// Auxiliar para extrair o preço final com desconto do produto
-function calcularPrecoComDesconto(produto: any): number {
-  if (!produto) return 0
-
-  const precoPromocional =
-    produto.precoPromocional ??
-    produto.preco_promocional ??
-    produto.precoPor ??
-    produto.preco_por
-
-  const promoNum = Number(precoPromocional)
-  if (!isNaN(promoNum) && promoNum > 0) {
-    return promoNum
-  }
-
-  return Number(produto.preco || 0)
-}
-
-function normalizarTexto(valor: unknown): string {
-  return String(valor ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim()
-    .toUpperCase()
-}
+import { chaveJwt } from "@/lib/jwt"
+import { obterEstoqueDisponivel, precoDeVenda } from "@/lib/estoque"
 
 function normalizarTamanho(valor: unknown): string {
   return String(valor ?? "").trim()
@@ -46,9 +22,7 @@ async function getClienteLogado() {
   if (!token) return null
 
   try {
-    const secret = new TextEncoder().encode(
-      process.env.JWT_SECRET || "chave-secreta-fallback"
-    )
+    const secret = chaveJwt()
     const { payload } = await jwtVerify(token, secret)
     const clienteId = payload.id as string
 
@@ -61,110 +35,6 @@ async function getClienteLogado() {
   }
 }
 
-// Auxiliar para obter o estoque correto considerando tamanho e cor.
-// Aceita:
-// 1) estoquePorTamanho = { P: 2, M: 3 }
-// 2) estoquePorCor = { Azul: 5 }
-// 3) estoquePorCor = { Azul: { P: 2, M: 3 } }
-function obterEstoqueDisponivel(
-  produto: any,
-  tamanhoSelecionado?: string,
-  corSelecionada?: string | null
-): number {
-  if (!produto) return 0
-
-  let mapaEstoquePorTamanho: Record<string, any> = {}
-  let mapaEstoquePorCor: Record<string, any> = {}
-
-  if (produto.estoquePorTamanho) {
-    if (typeof produto.estoquePorTamanho === "string") {
-      try {
-        mapaEstoquePorTamanho = JSON.parse(produto.estoquePorTamanho) || {}
-      } catch {
-        mapaEstoquePorTamanho = {}
-      }
-    } else if (
-      typeof produto.estoquePorTamanho === "object" &&
-      !Array.isArray(produto.estoquePorTamanho)
-    ) {
-      mapaEstoquePorTamanho = produto.estoquePorTamanho
-    }
-  }
-
-  if (produto.estoquePorCor) {
-    if (typeof produto.estoquePorCor === "string") {
-      try {
-        mapaEstoquePorCor = JSON.parse(produto.estoquePorCor) || {}
-      } catch {
-        mapaEstoquePorCor = {}
-      }
-    } else if (
-      typeof produto.estoquePorCor === "object" &&
-      !Array.isArray(produto.estoquePorCor)
-    ) {
-      mapaEstoquePorCor = produto.estoquePorCor
-    }
-  }
-
-  const tamanho = normalizarTamanho(tamanhoSelecionado)
-  const tamanhoNorm = normalizarTexto(tamanho)
-  const cor = normalizarCor(corSelecionada)
-  const corNorm = normalizarTexto(cor)
-
-  // Primeiro: COR + TAMANHO (matriz)
-  if (corNorm) {
-    const chaveCor = Object.keys(mapaEstoquePorCor).find(
-      (chave) => normalizarTexto(chave) === corNorm
-    )
-
-    if (chaveCor) {
-      const estoqueDaCor = mapaEstoquePorCor[chaveCor]
-
-      // Cor com estoque numérico
-      if (typeof estoqueDaCor === "number") {
-        return Math.max(0, Number(estoqueDaCor) || 0)
-      }
-
-      // Cor com matriz por tamanho
-      if (
-        estoqueDaCor &&
-        typeof estoqueDaCor === "object" &&
-        !Array.isArray(estoqueDaCor)
-      ) {
-        const chaveTamanho = Object.keys(estoqueDaCor).find(
-          (chave) => normalizarTexto(chave) === tamanhoNorm
-        )
-
-        if (chaveTamanho) {
-          return Math.max(0, Number(estoqueDaCor[chaveTamanho]) || 0)
-        }
-
-        // Se foi escolhida uma cor e ela possui matriz, mas o tamanho
-        // informado não existe, não usa o estoque geral dessa cor.
-        if (tamanhoNorm) return 0
-      }
-    }
-  }
-
-  // Segundo: TAMANHO
-  if (tamanhoNorm && Object.keys(mapaEstoquePorTamanho).length > 0) {
-    const chaveTamanho = Object.keys(mapaEstoquePorTamanho).find(
-      (chave) => normalizarTexto(chave) === tamanhoNorm
-    )
-
-    if (chaveTamanho) {
-      return Math.max(
-        0,
-        Number(mapaEstoquePorTamanho[chaveTamanho]) || 0
-      )
-    }
-
-    return 0
-  }
-
-  // Terceiro: estoque geral
-  return Math.max(0, Number(produto.estoque || 0))
-}
 
 // 🟢 GET: Busca o carrinho atual do banco
 export async function GET() {
@@ -184,7 +54,7 @@ export async function GET() {
     if (!carrinho) return NextResponse.json({ itens: [] })
 
     const itensFormatados = carrinho.itens.map((item) => {
-      const precoCalculado = calcularPrecoComDesconto(item.produto)
+      const precoCalculado = precoDeVenda(item.produto)
 
       return {
         id: item.produtoId,

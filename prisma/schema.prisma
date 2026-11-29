@@ -89,6 +89,7 @@ model Produto {
   itensCarrinho    ItemCarrinho[]
   favoritos        Favorito[]
   avisosEstoque    AvisoEstoque[]
+  tinyId           String? // não usado: o id do produto já é o id do Tiny
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
 }
@@ -115,6 +116,7 @@ model Pedido {
   clienteId       String
   cliente         Cliente      @relation(fields: [clienteId], references: [id], onDelete: Cascade)
   itens           ItemPedido[]
+  tinyIntegradoEm DateTime?
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 }
@@ -129,6 +131,8 @@ model ItemPedido {
   pedido        Pedido   @relation(fields: [pedidoId], references: [id], onDelete: Cascade)
   produtoId     String
   produto       Produto  @relation(fields: [produtoId], references: [id], onDelete: Restrict)
+  tinyEstoqueLancadoEm DateTime?
+  tinyEstoqueErro      String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 }

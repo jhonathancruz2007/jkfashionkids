@@ -10,6 +10,14 @@ export async function GET() {
           select: {
             nome: true,
             email: true,
+            telefone: true,
+            cep: true,
+            rua: true,
+            numero: true,
+            complemento: true,
+            bairro: true,
+            cidade: true,
+            estado: true,
           },
         },
         itens: {

@@ -1,4 +1,4 @@
-import { resend } from "@/lib/resend"
+import { obterResend } from "@/lib/resend"
 
 const EMAIL_FROM =
   process.env.RESEND_FROM_EMAIL?.trim() ||
@@ -88,11 +88,7 @@ export async function enviarEmailBoasVindas(emailCliente: string, nomeCliente: s
     "Este é um e-mail automático de confirmação de cadastro.",
   ].join("\n")
 
-  if (!process.env.RESEND_API_KEY?.trim()) {
-    throw new Error("RESEND_API_KEY não configurada nas variáveis de ambiente.")
-  }
-
-  const { data, error } = await resend.emails.send({
+  const { data, error } = await obterResend().emails.send({
     from: EMAIL_FROM,
     to: [emailCliente.trim().toLowerCase()],
     subject: "Cadastro confirmado na JK Fashion Kids 🎉",

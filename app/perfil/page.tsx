@@ -156,7 +156,7 @@ function obterClasseStatus(statusBruto: any) {
     status.includes("recus")
   ) {
     return {
-      classe: "bg-red-50 border-red-200 text-red-700",
+      classe: "bg-red-50 border-red-200 text-rosa-forte",
       icone: X,
     }
   }
@@ -302,8 +302,8 @@ export default function PerfilPage() {
 
   if (carregando) {
     return (
-      <div className="flex h-screen items-center justify-center bg-neutral-50">
-        <Loader2 className="h-8 w-8 animate-spin text-red-600" />
+      <div className="flex h-screen items-center justify-center bg-[#faf7fc]">
+        <Loader2 className="h-8 w-8 animate-spin text-rosa-forte" />
       </div>
     )
   }
@@ -314,10 +314,10 @@ export default function PerfilPage() {
   let economiaTotalPromocao = 0
 
   return (
-    <div className="min-h-screen bg-neutral-50 py-6 sm:py-8 font-sans text-neutral-800 relative">
+    <div className="min-h-screen bg-[#faf7fc] py-6 sm:py-8 font-sans text-tinta relative">
       {mensagemFavorito && (
         <div className="fixed top-5 left-1/2 z-[60] -translate-x-1/2">
-          <div className="rounded-full border border-neutral-200 bg-white px-4 py-2.5 text-xs font-bold text-neutral-800 shadow-lg">
+          <div className="rounded-full border border-linha bg-white px-4 py-2.5 text-xs font-bold text-tinta shadow-lg">
             {mensagemFavorito}
           </div>
         </div>
@@ -325,9 +325,9 @@ export default function PerfilPage() {
 
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* CABEÇALHO DO PERFIL */}
-        <div className="mb-6 flex flex-col gap-4 rounded-3xl border border-neutral-200/80 bg-white p-4 sm:p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-6 flex flex-col gap-4 rounded-3xl border border-linha/80 bg-white p-4 sm:p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3.5 min-w-0">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-red-50 border border-red-200 text-red-600 font-extrabold text-lg">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-red-50 border border-red-200 text-rosa-forte font-extrabold text-lg">
               {cliente?.nome ? (
                 cliente.nome.charAt(0).toUpperCase()
               ) : (
@@ -336,13 +336,13 @@ export default function PerfilPage() {
             </div>
 
             <div className="min-w-0">
-              <p className="text-[11px] font-extrabold uppercase tracking-wider text-red-600">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-rosa-forte">
                 Minha conta
               </p>
-              <h1 className="truncate text-lg sm:text-xl font-extrabold text-neutral-900 tracking-tight">
+              <h1 className="truncate text-lg sm:text-xl font-extrabold text-tinta tracking-tight">
                 Olá, {cliente?.nome || "Cliente"} 👋
               </h1>
-              <p className="truncate text-xs text-neutral-500">
+              <p className="truncate text-xs text-tinta-suave">
                 {cliente?.email || "Sem e-mail cadastrado"}
               </p>
             </div>
@@ -351,16 +351,16 @@ export default function PerfilPage() {
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
             <Link
               href="/perfil/editar"
-              className="flex items-center justify-center gap-2 rounded-2xl border border-neutral-200 bg-white px-4 py-2.5 text-xs font-bold text-neutral-700 hover:bg-neutral-100 hover:text-neutral-900 transition-all shadow-sm"
+              className="flex items-center justify-center gap-2 rounded-2xl border border-linha bg-white px-4 py-2.5 text-xs font-bold text-tinta hover:bg-[#f3eef8] hover:text-tinta transition-all shadow-sm"
             >
-              <Edit className="h-3.5 w-3.5 text-red-600" />
+              <Edit className="h-3.5 w-3.5 text-rosa-forte" />
               Editar perfil
             </Link>
 
             <button
               type="button"
               onClick={handleLogout}
-              className="flex items-center justify-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-bold text-red-600 hover:bg-red-100 transition-all shadow-sm cursor-pointer"
+              className="flex items-center justify-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-bold text-rosa-forte hover:bg-red-100 transition-all shadow-sm cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5" />
               Sair
@@ -369,21 +369,21 @@ export default function PerfilPage() {
         </div>
 
         {/* NAVEGAÇÃO */}
-        <div className="mb-5 border-b border-neutral-200">
+        <div className="mb-5 border-b border-linha">
           <div className="flex items-center gap-5 sm:gap-7 overflow-x-auto scrollbar-none">
             <button
               type="button"
               onClick={() => setAbaAtiva("dados")}
               className={`relative flex shrink-0 items-center gap-2 pb-3 text-xs font-bold transition-all ${
                 abaAtiva === "dados"
-                  ? "text-red-600"
-                  : "text-neutral-500 hover:text-neutral-800"
+                  ? "text-rosa-forte"
+                  : "text-tinta-suave hover:text-tinta"
               }`}
             >
               <User className="h-4 w-4" />
               Minha conta
               {abaAtiva === "dados" && (
-                <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-red-600" />
+                <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-rosa-forte" />
               )}
             </button>
 
@@ -392,14 +392,14 @@ export default function PerfilPage() {
               onClick={() => setAbaAtiva("favoritos")}
               className={`relative flex shrink-0 items-center gap-2 pb-3 text-xs font-bold transition-all ${
                 abaAtiva === "favoritos"
-                  ? "text-red-600"
-                  : "text-neutral-500 hover:text-neutral-800"
+                  ? "text-rosa-forte"
+                  : "text-tinta-suave hover:text-tinta"
               }`}
             >
               <Heart className="h-4 w-4" />
               Favoritos ({listaFavoritos.length})
               {abaAtiva === "favoritos" && (
-                <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-red-600" />
+                <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-rosa-forte" />
               )}
             </button>
 
@@ -408,14 +408,14 @@ export default function PerfilPage() {
               onClick={() => setAbaAtiva("pedidos")}
               className={`relative flex shrink-0 items-center gap-2 pb-3 text-xs font-bold transition-all ${
                 abaAtiva === "pedidos"
-                  ? "text-red-600"
-                  : "text-neutral-500 hover:text-neutral-800"
+                  ? "text-rosa-forte"
+                  : "text-tinta-suave hover:text-tinta"
               }`}
             >
               <ShoppingBag className="h-4 w-4" />
               Meus pedidos ({pedidos.length})
               {abaAtiva === "pedidos" && (
-                <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-red-600" />
+                <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-rosa-forte" />
               )}
             </button>
           </div>
@@ -425,64 +425,64 @@ export default function PerfilPage() {
         <div className="mb-7 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Link
             href="/catalogo"
-            className="group flex items-center justify-between rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-red-200 hover:shadow-md"
+            className="group flex items-center justify-between rounded-2xl border border-linha bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-red-200 hover:shadow-md"
           >
             <div className="flex items-center gap-3">
-              <div className="rounded-xl bg-red-50 p-2.5 text-red-600">
+              <div className="rounded-xl bg-red-50 p-2.5 text-rosa-forte">
                 <ShoppingCart className="h-4 w-4" />
               </div>
               <div>
-                <p className="text-xs font-extrabold text-neutral-900">
+                <p className="text-xs font-extrabold text-tinta">
                   Continuar comprando
                 </p>
-                <p className="text-[11px] text-neutral-500">
+                <p className="text-[11px] text-tinta-suave">
                   Ver novas peças
                 </p>
               </div>
             </div>
-            <ChevronRight className="h-4 w-4 text-neutral-400 transition-transform group-hover:translate-x-0.5" />
+            <ChevronRight className="h-4 w-4 text-tinta-suave transition-transform group-hover:translate-x-0.5" />
           </Link>
 
           <button
             type="button"
             onClick={() => setAbaAtiva("favoritos")}
-            className="group flex items-center justify-between rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-red-200 hover:shadow-md text-left"
+            className="group flex items-center justify-between rounded-2xl border border-linha bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-red-200 hover:shadow-md text-left"
           >
             <div className="flex items-center gap-3">
-              <div className="rounded-xl bg-red-50 p-2.5 text-red-600">
+              <div className="rounded-xl bg-red-50 p-2.5 text-rosa-forte">
                 <Heart className="h-4 w-4" />
               </div>
               <div>
-                <p className="text-xs font-extrabold text-neutral-900">
+                <p className="text-xs font-extrabold text-tinta">
                   Ver favoritos
                 </p>
-                <p className="text-[11px] text-neutral-500">
+                <p className="text-[11px] text-tinta-suave">
                   {listaFavoritos.length} {listaFavoritos.length === 1 ? "item salvo" : "itens salvos"}
                 </p>
               </div>
             </div>
-            <ChevronRight className="h-4 w-4 text-neutral-400 transition-transform group-hover:translate-x-0.5" />
+            <ChevronRight className="h-4 w-4 text-tinta-suave transition-transform group-hover:translate-x-0.5" />
           </button>
 
           <button
             type="button"
             onClick={() => setAbaAtiva("pedidos")}
-            className="group flex items-center justify-between rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-red-200 hover:shadow-md text-left"
+            className="group flex items-center justify-between rounded-2xl border border-linha bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-red-200 hover:shadow-md text-left"
           >
             <div className="flex items-center gap-3">
-              <div className="rounded-xl bg-red-50 p-2.5 text-red-600">
+              <div className="rounded-xl bg-red-50 p-2.5 text-rosa-forte">
                 <Package className="h-4 w-4" />
               </div>
               <div>
-                <p className="text-xs font-extrabold text-neutral-900">
+                <p className="text-xs font-extrabold text-tinta">
                   Acompanhar pedidos
                 </p>
-                <p className="text-[11px] text-neutral-500">
+                <p className="text-[11px] text-tinta-suave">
                   {pedidos.length} {pedidos.length === 1 ? "pedido" : "pedidos"} realizados
                 </p>
               </div>
             </div>
-            <ChevronRight className="h-4 w-4 text-neutral-400 transition-transform group-hover:translate-x-0.5" />
+            <ChevronRight className="h-4 w-4 text-tinta-suave transition-transform group-hover:translate-x-0.5" />
           </button>
         </div>
 
@@ -490,38 +490,38 @@ export default function PerfilPage() {
         {abaAtiva === "dados" && (
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
             {/* Informações pessoais */}
-            <section className="rounded-3xl bg-white border border-neutral-200/80 p-6 shadow-sm">
+            <section className="rounded-3xl bg-white border border-linha/80 p-6 shadow-sm">
               <div className="mb-5 flex items-center justify-between">
-                <h2 className="font-extrabold text-xs uppercase tracking-wider text-neutral-500 flex items-center gap-2.5">
-                  <User className="h-4 w-4 text-red-600" />
+                <h2 className="font-extrabold text-xs uppercase tracking-wider text-tinta-suave flex items-center gap-2.5">
+                  <User className="h-4 w-4 text-rosa-forte" />
                   Informações pessoais
                 </h2>
               </div>
 
               <div className="space-y-4">
-                <div className="border-b border-neutral-100 pb-3">
-                  <span className="text-neutral-400 block font-medium text-xs mb-1">
+                <div className="border-b border-linha pb-3">
+                  <span className="text-tinta-suave block font-medium text-xs mb-1">
                     Nome completo
                   </span>
-                  <span className="text-neutral-900 font-bold text-sm">
+                  <span className="text-tinta font-bold text-sm">
                     {cliente?.nome || "Não informado"}
                   </span>
                 </div>
 
-                <div className="border-b border-neutral-100 pb-3">
-                  <span className="text-neutral-400 block font-medium text-xs mb-1">
+                <div className="border-b border-linha pb-3">
+                  <span className="text-tinta-suave block font-medium text-xs mb-1">
                     E-mail
                   </span>
-                  <span className="break-all text-neutral-900 font-bold text-sm">
+                  <span className="break-all text-tinta font-bold text-sm">
                     {cliente?.email || "Não informado"}
                   </span>
                 </div>
 
                 <div>
-                  <span className="text-neutral-400 block font-medium text-xs mb-1">
+                  <span className="text-tinta-suave block font-medium text-xs mb-1">
                     Telefone / WhatsApp
                   </span>
-                  <span className="text-neutral-900 font-bold text-sm">
+                  <span className="text-tinta font-bold text-sm">
                     {cliente?.telefone || cliente?.whatsapp || "Não informado"}
                   </span>
                 </div>
@@ -529,16 +529,16 @@ export default function PerfilPage() {
             </section>
 
             {/* Endereço */}
-            <section className="rounded-3xl bg-white border border-neutral-200/80 p-6 shadow-sm">
+            <section className="rounded-3xl bg-white border border-linha/80 p-6 shadow-sm">
               <div className="mb-5 flex items-center justify-between gap-3">
-                <h2 className="font-extrabold text-xs uppercase tracking-wider text-neutral-500 flex items-center gap-2.5">
-                  <MapPin className="h-4 w-4 text-red-600" />
+                <h2 className="font-extrabold text-xs uppercase tracking-wider text-tinta-suave flex items-center gap-2.5">
+                  <MapPin className="h-4 w-4 text-rosa-forte" />
                   Endereço de entrega
                 </h2>
 
                 <Link
                   href="/perfil/editar"
-                  className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-red-600 hover:text-red-700"
+                  className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-rosa-forte hover:text-rosa-forte"
                 >
                   <Edit className="h-3 w-3" />
                   Editar
@@ -546,52 +546,52 @@ export default function PerfilPage() {
               </div>
 
               <div className="space-y-4">
-                <div className="border-b border-neutral-100 pb-3">
-                  <span className="text-neutral-400 block font-medium text-xs mb-1">
+                <div className="border-b border-linha pb-3">
+                  <span className="text-tinta-suave block font-medium text-xs mb-1">
                     Rua / Logradouro
                   </span>
-                  <span className="text-neutral-900 font-bold text-sm">
+                  <span className="text-tinta font-bold text-sm">
                     {cliente?.rua || cliente?.endereco || "Não informado"}
                     {cliente?.numero ? `, ${cliente.numero}` : ""}
                   </span>
                 </div>
 
                 {cliente?.complemento && (
-                  <div className="border-b border-neutral-100 pb-3">
-                    <span className="text-neutral-400 block font-medium text-xs mb-1">
+                  <div className="border-b border-linha pb-3">
+                    <span className="text-tinta-suave block font-medium text-xs mb-1">
                       Complemento
                     </span>
-                    <span className="text-neutral-900 font-bold text-sm">
+                    <span className="text-tinta font-bold text-sm">
                       {cliente.complemento}
                     </span>
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-4 border-b border-neutral-100 pb-3">
+                <div className="grid grid-cols-2 gap-4 border-b border-linha pb-3">
                   <div>
-                    <span className="text-neutral-400 block font-medium text-xs mb-1">
+                    <span className="text-tinta-suave block font-medium text-xs mb-1">
                       Bairro
                     </span>
-                    <span className="text-neutral-900 font-bold text-sm">
+                    <span className="text-tinta font-bold text-sm">
                       {cliente?.bairro || "Não informado"}
                     </span>
                   </div>
 
                   <div>
-                    <span className="text-neutral-400 block font-medium text-xs mb-1">
+                    <span className="text-tinta-suave block font-medium text-xs mb-1">
                       CEP
                     </span>
-                    <span className="text-neutral-900 font-bold text-sm">
+                    <span className="text-tinta font-bold text-sm">
                       {cliente?.cep || "Não informado"}
                     </span>
                   </div>
                 </div>
 
                 <div>
-                  <span className="text-neutral-400 block font-medium text-xs mb-1">
+                  <span className="text-tinta-suave block font-medium text-xs mb-1">
                     Cidade / Estado
                   </span>
-                  <span className="text-neutral-900 font-bold text-sm">
+                  <span className="text-tinta font-bold text-sm">
                     {cliente?.cidade
                       ? `${cliente.cidade}${cliente.estado ? ` - ${cliente.estado}` : ""}`
                       : "Não informado"}
@@ -601,23 +601,23 @@ export default function PerfilPage() {
             </section>
 
             {/* Último pedido / resumo */}
-            <section className="rounded-3xl bg-white border border-neutral-200/80 p-6 shadow-sm">
+            <section className="rounded-3xl bg-white border border-linha/80 p-6 shadow-sm">
               <div className="mb-5 flex items-center justify-between">
-                <h2 className="font-extrabold text-xs uppercase tracking-wider text-neutral-500 flex items-center gap-2.5">
-                  <Package className="h-4 w-4 text-red-600" />
+                <h2 className="font-extrabold text-xs uppercase tracking-wider text-tinta-suave flex items-center gap-2.5">
+                  <Package className="h-4 w-4 text-rosa-forte" />
                   Seu último pedido
                 </h2>
               </div>
 
               {ultimoPedido ? (
                 <div className="space-y-4">
-                  <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-4">
+                  <div className="rounded-2xl border border-linha bg-[#faf7fc] p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <p className="text-[10px] font-extrabold uppercase tracking-wider text-red-600">
+                        <p className="text-[10px] font-extrabold uppercase tracking-wider text-rosa-forte">
                           Pedido
                         </p>
-                        <p className="mt-0.5 text-base font-extrabold text-neutral-900">
+                        <p className="mt-0.5 text-base font-extrabold text-tinta">
                           #{ultimoPedido.id || ultimoPedido._id}
                         </p>
                       </div>
@@ -639,14 +639,14 @@ export default function PerfilPage() {
 
                     <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
                       <div>
-                        <span className="block text-neutral-400">Data</span>
-                        <span className="font-bold text-neutral-800">
+                        <span className="block text-tinta-suave">Data</span>
+                        <span className="font-bold text-tinta">
                           {obterDataPedido(ultimoPedido)}
                         </span>
                       </div>
                       <div>
-                        <span className="block text-neutral-400">Total</span>
-                        <span className="font-extrabold text-red-600">
+                        <span className="block text-tinta-suave">Total</span>
+                        <span className="font-extrabold text-rosa-forte">
                           {Number(ultimoPedido.total || 0).toLocaleString(
                             "pt-BR",
                             {
@@ -662,21 +662,21 @@ export default function PerfilPage() {
                   <button
                     type="button"
                     onClick={() => setPedidoSelecionado(ultimoPedido)}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-neutral-100 border border-neutral-200 px-4 py-3 text-xs font-extrabold text-neutral-700 hover:bg-red-600 hover:text-white hover:border-red-600 transition-all"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#f3eef8] border border-linha px-4 py-3 text-xs font-extrabold text-tinta hover:bg-rosa-forte hover:text-white hover:border-rosa-forte transition-all"
                   >
                     Ver pedido
                     <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 </div>
               ) : (
-                <div className="rounded-2xl border border-dashed border-neutral-300 bg-neutral-50 p-5 text-center">
-                  <Package className="mx-auto h-8 w-8 text-neutral-300" />
-                  <p className="mt-2 text-sm font-bold text-neutral-700">
+                <div className="rounded-2xl border border-dashed border-linha bg-[#faf7fc] p-5 text-center">
+                  <Package className="mx-auto h-8 w-8 text-tinta-suave/60" />
+                  <p className="mt-2 text-sm font-bold text-tinta">
                     Você ainda não fez nenhum pedido.
                   </p>
                   <Link
                     href="/catalogo"
-                    className="mt-3 inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-red-700 transition-all"
+                    className="mt-3 inline-flex items-center gap-2 rounded-xl bg-rosa-forte px-4 py-2.5 text-xs font-bold text-white hover:bg-rosa-forte transition-all"
                   >
                     Ver catálogo
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -691,14 +691,14 @@ export default function PerfilPage() {
         {abaAtiva === "favoritos" && (
           <div>
             {listaFavoritos.length === 0 ? (
-              <div className="rounded-3xl border border-dashed border-neutral-300 bg-white p-10 sm:p-12 text-center space-y-3 shadow-sm">
-                <Heart className="h-10 w-10 text-neutral-400 mx-auto" />
-                <p className="text-sm font-bold text-neutral-700">
+              <div className="rounded-3xl border border-dashed border-linha bg-white p-10 sm:p-12 text-center space-y-3 shadow-sm">
+                <Heart className="h-10 w-10 text-tinta-suave mx-auto" />
+                <p className="text-sm font-bold text-tinta">
                   Você ainda não favoritou nenhuma roupa.
                 </p>
                 <Link
                   href="/catalogo"
-                  className="inline-flex items-center gap-2 rounded-2xl bg-red-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-red-700 transition-all mt-2"
+                  className="inline-flex items-center gap-2 rounded-2xl bg-rosa-forte px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-rosa-forte transition-all mt-2"
                 >
                   Ver catálogo
                   <ArrowRight className="h-4 w-4" />
@@ -763,7 +763,7 @@ export default function PerfilPage() {
                   return (
                     <article
                       key={prodIdStr || index}
-                      className="group relative rounded-2xl sm:rounded-3xl bg-white border border-neutral-200/80 p-2.5 sm:p-3.5 shadow-sm flex flex-col justify-between transition-all duration-300 hover:-translate-y-0.5 hover:border-red-200 hover:shadow-md"
+                      className="group relative rounded-2xl sm:rounded-3xl bg-white border border-linha/80 p-2.5 sm:p-3.5 shadow-sm flex flex-col justify-between transition-all duration-300 hover:-translate-y-0.5 hover:border-red-200 hover:shadow-md"
                     >
                       {temDesconto && (
                         <div className="absolute top-4 left-4 z-10 flex items-center gap-1 rounded-lg bg-emerald-600 px-2 py-1 text-[9px] font-black uppercase text-white shadow-sm">
@@ -776,7 +776,7 @@ export default function PerfilPage() {
                         type="button"
                         onClick={() => handleRemoverFavorito(produtoReal)}
                         title="Remover dos favoritos"
-                        className="absolute top-3.5 right-3.5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 backdrop-blur-md border border-neutral-200 shadow-sm text-red-600 transition-all hover:scale-105 hover:bg-red-50"
+                        className="absolute top-3.5 right-3.5 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 backdrop-blur-md border border-linha shadow-sm text-rosa-forte transition-all hover:scale-105 hover:bg-red-50"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -785,7 +785,7 @@ export default function PerfilPage() {
                         href={prodIdStr ? `/produtos/${prodIdStr}` : "#"}
                         className="block"
                       >
-                        <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl sm:rounded-2xl bg-neutral-100 mb-3">
+                        <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl sm:rounded-2xl bg-[#f3eef8] mb-3">
                           {imagem ? (
                             <img
                               src={imagem}
@@ -793,18 +793,18 @@ export default function PerfilPage() {
                               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                             />
                           ) : (
-                            <div className="flex h-full items-center justify-center text-xs text-neutral-400 font-semibold">
+                            <div className="flex h-full items-center justify-center text-xs text-tinta-suave font-semibold">
                               Sem imagem
                             </div>
                           )}
                         </div>
 
-                        <h3 className="line-clamp-2 min-h-[2.5rem] text-xs sm:text-sm font-bold text-neutral-900 transition-colors group-hover:text-red-600">
+                        <h3 className="line-clamp-2 min-h-[2.5rem] text-xs sm:text-sm font-bold text-tinta transition-colors group-hover:text-rosa-forte">
                           {nome}
                         </h3>
 
                         <div className="mt-1.5 flex items-baseline gap-1.5 flex-wrap">
-                          <p className="text-sm sm:text-base font-extrabold text-red-600">
+                          <p className="text-sm sm:text-base font-extrabold text-rosa-forte">
                             {precoFinal.toLocaleString("pt-BR", {
                               style: "currency",
                               currency: "BRL",
@@ -812,7 +812,7 @@ export default function PerfilPage() {
                           </p>
 
                           {temDesconto && (
-                            <p className="text-[10px] sm:text-xs font-medium text-neutral-400 line-through">
+                            <p className="text-[10px] sm:text-xs font-medium text-tinta-suave line-through">
                               {precoOriginal.toLocaleString("pt-BR", {
                                 style: "currency",
                                 currency: "BRL",
@@ -824,7 +824,7 @@ export default function PerfilPage() {
 
                       <Link
                         href={prodIdStr ? `/produtos/${prodIdStr}` : "#"}
-                        className="mt-3 block w-full rounded-xl bg-neutral-100 py-2.5 text-center text-[11px] sm:text-xs font-extrabold text-neutral-700 hover:bg-red-600 hover:text-white transition-all"
+                        className="mt-3 block w-full rounded-xl bg-[#f3eef8] py-2.5 text-center text-[11px] sm:text-xs font-extrabold text-tinta hover:bg-rosa-forte hover:text-white transition-all"
                       >
                         Ver produto
                       </Link>
@@ -840,14 +840,14 @@ export default function PerfilPage() {
         {abaAtiva === "pedidos" && (
           <div>
             {pedidos.length === 0 ? (
-              <div className="rounded-3xl border border-dashed border-neutral-300 bg-white p-10 sm:p-12 text-center space-y-3 shadow-sm">
-                <Package className="h-10 w-10 text-neutral-400 mx-auto" />
-                <p className="text-sm font-bold text-neutral-700">
+              <div className="rounded-3xl border border-dashed border-linha bg-white p-10 sm:p-12 text-center space-y-3 shadow-sm">
+                <Package className="h-10 w-10 text-tinta-suave mx-auto" />
+                <p className="text-sm font-bold text-tinta">
                   Você ainda não fez nenhum pedido.
                 </p>
                 <Link
                   href="/catalogo"
-                  className="inline-flex items-center gap-2 rounded-2xl bg-red-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-red-700 transition-all mt-2"
+                  className="inline-flex items-center gap-2 rounded-2xl bg-rosa-forte px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-rosa-forte transition-all mt-2"
                 >
                   Ver catálogo
                   <ArrowRight className="h-4 w-4" />
@@ -863,19 +863,19 @@ export default function PerfilPage() {
                   return (
                     <article
                       key={pedido.id || pedido._id}
-                      className="rounded-3xl bg-white border border-neutral-200/80 p-5 sm:p-6 shadow-sm transition-all hover:border-red-200 hover:shadow-md"
+                      className="rounded-3xl bg-white border border-linha/80 p-5 sm:p-6 shadow-sm transition-all hover:border-red-200 hover:shadow-md"
                     >
                       <div className="flex flex-col gap-4">
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                           <div>
-                            <p className="text-[10px] font-extrabold uppercase tracking-wider text-red-600">
+                            <p className="text-[10px] font-extrabold uppercase tracking-wider text-rosa-forte">
                               Pedido
                             </p>
-                            <h3 className="mt-0.5 text-base sm:text-lg font-extrabold text-neutral-900">
+                            <h3 className="mt-0.5 text-base sm:text-lg font-extrabold text-tinta">
                               #{pedido.id || pedido._id}
                             </h3>
 
-                            <p className="mt-1 text-xs text-neutral-500">
+                            <p className="mt-1 text-xs text-tinta-suave">
                               {obterDataPedido(pedido)} • {itensPedido.length}{" "}
                               {itensPedido.length === 1 ? "item" : "itens"}
                             </p>
@@ -889,12 +889,12 @@ export default function PerfilPage() {
                           </span>
                         </div>
 
-                        <div className="flex items-center justify-between border-t border-neutral-100 pt-4">
+                        <div className="flex items-center justify-between border-t border-linha pt-4">
                           <div>
-                            <span className="block text-[11px] text-neutral-400">
+                            <span className="block text-[11px] text-tinta-suave">
                               Total do pedido
                             </span>
-                            <span className="text-lg font-extrabold text-red-600">
+                            <span className="text-lg font-extrabold text-rosa-forte">
                               {Number(pedido.total || 0).toLocaleString(
                                 "pt-BR",
                                 {
@@ -908,7 +908,7 @@ export default function PerfilPage() {
                           <button
                             type="button"
                             onClick={() => setPedidoSelecionado(pedido)}
-                            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-neutral-100 border border-neutral-200 px-4 py-2.5 text-xs font-extrabold text-neutral-700 hover:bg-red-600 hover:text-white hover:border-red-600 transition-all"
+                            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#f3eef8] border border-linha px-4 py-2.5 text-xs font-extrabold text-tinta hover:bg-rosa-forte hover:text-white hover:border-rosa-forte transition-all"
                           >
                             Detalhes
                             <ArrowRight className="h-3.5 w-3.5" />
@@ -926,17 +926,17 @@ export default function PerfilPage() {
 
       {/* MODAL DE DETALHES DO PEDIDO */}
       {pedidoSelecionado && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-900/60 backdrop-blur-sm p-3 sm:p-4">
-          <div className="relative w-full max-w-xl rounded-3xl bg-white border border-neutral-200 p-5 sm:p-6 shadow-2xl space-y-5 text-neutral-800 max-h-[92vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-neutral-100 pb-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-tinta/60 backdrop-blur-sm p-3 sm:p-4">
+          <div className="relative w-full max-w-xl rounded-3xl bg-white border border-linha p-5 sm:p-6 shadow-2xl space-y-5 text-tinta max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-linha pb-4">
               <div>
-                <span className="text-[11px] uppercase font-extrabold text-red-600 tracking-wider">
+                <span className="text-[11px] uppercase font-extrabold text-rosa-forte tracking-wider">
                   Detalhes do pedido
                 </span>
-                <h3 className="text-lg font-extrabold text-neutral-900">
+                <h3 className="text-lg font-extrabold text-tinta">
                   #{pedidoSelecionado.id || pedidoSelecionado._id}
                 </h3>
-                <p className="mt-0.5 text-[11px] text-neutral-500">
+                <p className="mt-0.5 text-[11px] text-tinta-suave">
                   {obterDataPedido(pedidoSelecionado)}
                 </p>
               </div>
@@ -944,16 +944,16 @@ export default function PerfilPage() {
               <button
                 type="button"
                 onClick={() => setPedidoSelecionado(null)}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-neutral-100 border border-neutral-200 text-neutral-500 hover:text-white hover:bg-red-600 hover:border-red-600 transition-all"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#f3eef8] border border-linha text-tinta-suave hover:text-white hover:bg-rosa-forte hover:border-rosa-forte transition-all"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {/* Status, Data e Pagamento */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-neutral-50 border border-neutral-200 rounded-2xl p-4 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-[#faf7fc] border border-linha rounded-2xl p-4 text-xs">
               <div>
-                <span className="text-[11px] text-neutral-400 block font-medium">
+                <span className="text-[11px] text-tinta-suave block font-medium">
                   Status atual
                 </span>
 
@@ -973,10 +973,10 @@ export default function PerfilPage() {
               </div>
 
               <div>
-                <span className="text-[11px] text-neutral-400 block font-medium">
+                <span className="text-[11px] text-tinta-suave block font-medium">
                   Data da compra
                 </span>
-                <span className="font-bold text-neutral-700 block mt-1">
+                <span className="font-bold text-tinta block mt-1">
                   {pedidoSelecionado.createdAt
                     ? new Date(pedidoSelecionado.createdAt).toLocaleDateString(
                         "pt-BR",
@@ -993,11 +993,11 @@ export default function PerfilPage() {
               </div>
 
               <div>
-                <span className="text-[11px] text-neutral-400 block font-medium">
+                <span className="text-[11px] text-tinta-suave block font-medium">
                   Forma de pagamento
                 </span>
-                <span className="font-bold text-neutral-700 flex items-center gap-1 mt-1 capitalize">
-                  <CreditCard className="h-3.5 w-3.5 text-neutral-500" />
+                <span className="font-bold text-tinta flex items-center gap-1 mt-1 capitalize">
+                  <CreditCard className="h-3.5 w-3.5 text-tinta-suave" />
                   {pedidoSelecionado.formaPagamento ||
                     pedidoSelecionado.metodoPagamento ||
                     "Cartão/Pix"}
@@ -1039,14 +1039,14 @@ export default function PerfilPage() {
 
             {/* Produtos */}
             <div className="space-y-3">
-              <h4 className="text-xs font-extrabold uppercase tracking-wider text-neutral-500 flex items-center gap-2">
-                <Package className="h-4 w-4 text-red-600" />
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-tinta-suave flex items-center gap-2">
+                <Package className="h-4 w-4 text-rosa-forte" />
                 Produtos do pedido
               </h4>
 
               <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
                 {obterItensPedido(pedidoSelecionado).length === 0 ? (
-                  <p className="text-xs text-neutral-500 italic bg-neutral-50 p-3 rounded-xl border border-neutral-200">
+                  <p className="text-xs text-tinta-suave italic bg-[#faf7fc] p-3 rounded-xl border border-linha">
                     Detalhes dos itens integrados no valor total do pedido.
                   </p>
                 ) : (
@@ -1143,9 +1143,9 @@ export default function PerfilPage() {
                       return (
                         <div
                           key={idx}
-                          className="bg-neutral-50 border border-neutral-200 p-3 rounded-2xl text-xs flex gap-3 items-center"
+                          className="bg-[#faf7fc] border border-linha p-3 rounded-2xl text-xs flex gap-3 items-center"
                         >
-                          <div className="h-16 w-16 flex-shrink-0 overflow-hidden rounded-xl bg-neutral-200 border border-neutral-300 flex items-center justify-center">
+                          <div className="h-16 w-16 flex-shrink-0 overflow-hidden rounded-xl bg-[#f3eef8] border border-linha flex items-center justify-center">
                             {imagemItem ? (
                               <img
                                 src={imagemItem}
@@ -1153,13 +1153,13 @@ export default function PerfilPage() {
                                 className="h-full w-full object-cover"
                               />
                             ) : (
-                              <Package className="h-6 w-6 text-neutral-400" />
+                              <Package className="h-6 w-6 text-tinta-suave" />
                             )}
                           </div>
 
                           <div className="flex-1 min-w-0 space-y-1">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-bold text-neutral-900 truncate block">
+                              <span className="font-bold text-tinta truncate block">
                                 {nomeItem}
                               </span>
 
@@ -1171,27 +1171,27 @@ export default function PerfilPage() {
                               )}
                             </div>
 
-                            <div className="flex items-center gap-2 text-[11px] text-neutral-500 flex-wrap">
+                            <div className="flex items-center gap-2 text-[11px] text-tinta-suave flex-wrap">
                               {tamanho && (
-                                <span className="bg-white border border-neutral-200 px-1.5 py-0.5 rounded-md font-semibold text-neutral-700">
+                                <span className="bg-white border border-linha px-1.5 py-0.5 rounded-md font-semibold text-tinta">
                                   Tam: {tamanho}
                                 </span>
                               )}
 
                               {cor && (
-                                <span className="bg-white border border-neutral-200 px-1.5 py-0.5 rounded-md font-semibold text-neutral-700">
+                                <span className="bg-white border border-linha px-1.5 py-0.5 rounded-md font-semibold text-tinta">
                                   Cor: {cor}
                                 </span>
                               )}
 
                               {sku && (
-                                <span className="text-[10px] text-neutral-400 font-mono">
+                                <span className="text-[10px] text-tinta-suave font-mono">
                                   SKU: {sku}
                                 </span>
                               )}
                             </div>
 
-                            <span className="text-neutral-500 text-[11px] block">
+                            <span className="text-tinta-suave text-[11px] block">
                               Qtd: {qtdItem} x{" "}
                               {precoUnitarioPago.toLocaleString("pt-BR", {
                                 style: "currency",
@@ -1201,7 +1201,7 @@ export default function PerfilPage() {
                           </div>
 
                           <div className="text-right flex-shrink-0">
-                            <span className="font-extrabold text-red-600 block text-sm">
+                            <span className="font-extrabold text-rosa-forte block text-sm">
                               {(
                                 precoUnitarioPago * qtdItem
                               ).toLocaleString("pt-BR", {
@@ -1212,7 +1212,7 @@ export default function PerfilPage() {
 
                             {ehPromocao &&
                               precoUnitarioOriginal > precoUnitarioPago && (
-                                <span className="text-[10px] font-medium text-neutral-400 line-through block">
+                                <span className="text-[10px] font-medium text-tinta-suave line-through block">
                                   {(
                                     precoUnitarioOriginal * qtdItem
                                   ).toLocaleString("pt-BR", {
@@ -1232,13 +1232,13 @@ export default function PerfilPage() {
 
             {/* Endereço */}
             <div className="space-y-1.5">
-              <h4 className="text-xs font-extrabold uppercase tracking-wider text-neutral-500 flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-red-600" />
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-tinta-suave flex items-center gap-2">
+                <MapPin className="h-4 w-4 text-rosa-forte" />
                 Local de envio
               </h4>
 
-              <div className="bg-neutral-50 border border-neutral-200 p-3.5 rounded-2xl text-xs text-neutral-600 space-y-0.5">
-                <p className="font-bold text-neutral-900">
+              <div className="bg-[#faf7fc] border border-linha p-3.5 rounded-2xl text-xs text-tinta-suave space-y-0.5">
+                <p className="font-bold text-tinta">
                   {pedidoSelecionado.endereco?.rua ||
                     pedidoSelecionado.rua ||
                     cliente?.rua ||
@@ -1259,7 +1259,7 @@ export default function PerfilPage() {
                     : ""}
                 </p>
 
-                <p className="text-neutral-500 text-[11px]">
+                <p className="text-tinta-suave text-[11px]">
                   {pedidoSelecionado.endereco?.bairro ||
                     pedidoSelecionado.bairro ||
                     cliente?.bairro ||
@@ -1276,7 +1276,7 @@ export default function PerfilPage() {
                     ""}
                 </p>
 
-                <p className="text-neutral-500 text-[11px]">
+                <p className="text-tinta-suave text-[11px]">
                   CEP:{" "}
                   {pedidoSelecionado.endereco?.cep ||
                     pedidoSelecionado.cep ||
@@ -1287,14 +1287,14 @@ export default function PerfilPage() {
             </div>
 
             {/* Resumo financeiro */}
-            <div className="bg-neutral-50 border border-neutral-200 rounded-2xl p-4 space-y-2">
-              <div className="flex justify-between text-xs text-neutral-500 border-b border-neutral-200 pb-2">
+            <div className="bg-[#faf7fc] border border-linha rounded-2xl p-4 space-y-2">
+              <div className="flex justify-between text-xs text-tinta-suave border-b border-linha pb-2">
                 <span className="flex items-center gap-1.5">
-                  <Truck className="h-3.5 w-3.5 text-neutral-400" />
+                  <Truck className="h-3.5 w-3.5 text-tinta-suave" />
                   Frete pago:
                 </span>
 
-                <span className="font-bold text-neutral-900">
+                <span className="font-bold text-tinta">
                   {(() => {
                     const rawFrete =
                       pedidoSelecionado.frete ??
@@ -1375,7 +1375,7 @@ export default function PerfilPage() {
               </div>
 
               {economiaTotalPromocao > 0 && (
-                <div className="flex justify-between text-xs text-emerald-700 font-bold border-b border-neutral-200 pb-2">
+                <div className="flex justify-between text-xs text-emerald-700 font-bold border-b border-linha pb-2">
                   <span className="flex items-center gap-1.5">
                     <Sparkles className="h-3.5 w-3.5" />
                     Economia em oferta:
@@ -1391,12 +1391,12 @@ export default function PerfilPage() {
               )}
 
               <div className="flex justify-between text-sm font-extrabold pt-1">
-                <span className="text-neutral-900 flex items-center gap-1.5">
-                  <CreditCard className="h-4 w-4 text-red-600" />
+                <span className="text-tinta flex items-center gap-1.5">
+                  <CreditCard className="h-4 w-4 text-rosa-forte" />
                   Valor total:
                 </span>
 
-                <span className="text-red-600 text-base">
+                <span className="text-rosa-forte text-base">
                   {Number(pedidoSelecionado.total || 0).toLocaleString(
                     "pt-BR",
                     {
@@ -1411,7 +1411,7 @@ export default function PerfilPage() {
             <button
               type="button"
               onClick={() => setPedidoSelecionado(null)}
-              className="w-full rounded-2xl bg-red-600 py-3 text-xs font-extrabold text-white shadow-md hover:bg-red-700 transition-all"
+              className="w-full rounded-2xl bg-rosa-forte py-3 text-xs font-extrabold text-white shadow-md hover:bg-rosa-forte transition-all"
             >
               Fechar detalhes
             </button>

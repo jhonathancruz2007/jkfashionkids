@@ -17,19 +17,20 @@ export async function DELETE(
       )
     }
 
-    // Tenta deletar tanto por 'id' quanto por 'nome' para garantir compatibilidade com o schema do Prisma
-    const resultado = await prisma.categoria.delete({
-  where: {
-    nome: idOrName, // passe o nome vindo do parâmetro da rota
-  },
-});
+    // A categoria é identificada pelo nome (chave primária no schema)
+    const categoria = await prisma.categoria.findFirst({
+      where: { nome: { equals: idOrName, mode: "insensitive" } },
+    })
 
-    if (resultado.count === 0) {
+    if (!categoria) {
       return NextResponse.json(
         { erro: "Categoria não encontrada no banco de dados." },
         { status: 404 }
       )
     }
+
+    // Os produtos dessa categoria ficam sem categoria (onDelete: SetNull)
+    await prisma.categoria.delete({ where: { nome: categoria.nome } })
 
     return NextResponse.json({ mensagem: "Categoria excluída com sucesso." })
   } catch (error: any) {

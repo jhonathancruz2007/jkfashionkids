@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma"
 import bcrypt from "bcryptjs"
 import jwt from "jsonwebtoken"
 
-const JWT_SECRET = process.env.JWT_SECRET || "chave_secreta_padrao_substituir_em_producao"
+import { segredoJwt } from "@/lib/jwt"
 
 export async function POST(request: Request) {
   try {
@@ -56,10 +56,17 @@ export async function POST(request: Request) {
       )
     }
 
+    // Senha antiga guardada em texto puro: converte para hash seguro agora
+    if (usuario.senha && !usuario.senha.startsWith("$2a$") && !usuario.senha.startsWith("$2b$")) {
+      await prisma.cliente
+        .update({ where: { id: usuario.id }, data: { senha: await bcrypt.hash(password, 10) } })
+        .catch((e) => console.error("Não foi possível converter a senha do admin para hash:", e))
+    }
+
     // 4. Gera o token JWT para o ADMIN
     const token = jwt.sign(
       { sub: usuario.id, email: usuario.email, role: usuario.role },
-      JWT_SECRET,
+      segredoJwt(),
       { expiresIn: "1d" }
     )
 

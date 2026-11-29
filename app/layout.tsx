@@ -7,27 +7,33 @@ import Header from "@/components/Header";
 import Rodape from "@/components/Rodape";
 import CarrinhoLateral from "@/components/CarrinhoLateral";
 import VoltarAoTopo from "@/components/VoltarAoTopo";
+import SomenteLoja from "@/components/SomenteLoja";
 
 const inter = Inter({
   subsets: ["latin"],
-  variable: "--font-body",
+  variable: "--font-inter",
 });
 
 const fredoka = Fredoka({
   subsets: ["latin"],
-  variable: "--font-display",
+  weight: ["500", "600", "700"],
+  variable: "--font-fredoka",
 });
 
 // Configuração explícita de viewport para dispositivos móveis
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
+  themeColor: "#ffffff",
 };
 
 export const metadata: Metadata = {
-  title: "JKfashion Kids",
-  description: "Roupinhas coloridas para brincar sem parar!",
+  title: {
+    default: "JK Fashion Kids | Moda infantil em Piracicaba",
+    template: "%s | JK Fashion Kids",
+  },
+  description:
+    "Roupinhas coloridas e confortáveis para bebês e crianças. Compre online e receba em casa, ou visite nossa loja em Piracicaba.",
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
     shortcut: ["/icon.svg"],
@@ -38,16 +44,20 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (  
     <html lang="pt-BR" className={`${inter.variable} ${fredoka.variable} antialiased h-full`}>
-      <body className="flex min-h-screen flex-col overflow-x-hidden selection:bg-pink-500 selection:text-white font-sans">
+      <body className="flex min-h-screen flex-col overflow-x-hidden font-sans text-tinta">
         <CarrinhoProvider>
           <FavoritosProvider>
-            <Header />
-            <CarrinhoLateral />
+            <SomenteLoja>
+              <Header />
+              <CarrinhoLateral />
+            </SomenteLoja>
             <main className="flex-1 w-full bg-white">
               {children}
             </main>
-            <VoltarAoTopo />
-            <Rodape />
+            <SomenteLoja>
+              <VoltarAoTopo />
+              <Rodape />
+            </SomenteLoja>
           </FavoritosProvider>
         </CarrinhoProvider>
       </body>

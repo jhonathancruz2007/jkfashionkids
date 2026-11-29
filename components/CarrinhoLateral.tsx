@@ -1,5 +1,6 @@
 "use client";
 
+import { Balao, Estrela } from "@/components/Enfeites";
 import { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -267,11 +268,11 @@ export default function CarrinhoLateral() {
   return (
     <div className="fixed inset-0 z-50 flex justify-end font-sans">
       <div
-        className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-tinta/40 backdrop-blur-sm transition-opacity"
         onClick={fecharCarrinho}
       />
 
-      <div className="relative z-10 flex h-full w-full max-w-md flex-col bg-white border-l border-slate-200 p-6 shadow-2xl text-slate-800">
+      <div className="relative z-10 flex h-full w-full max-w-md flex-col bg-white p-5 sm:p-6 shadow-2xl text-tinta animate-[entrar-direita_0.35s_cubic-bezier(0.2,0.8,0.2,1)] sm:rounded-l-[28px]">
         
         {/* Toast Notificação Personalizada */}
         {notificacao && (
@@ -290,16 +291,16 @@ export default function CarrinhoLateral() {
         )}
 
         {/* Cabeçalho */}
-        <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+        <div className="flex items-center justify-between border-b border-linha pb-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-50 text-amber-600 border border-amber-100">
-              <ShoppingBag className="h-5 w-5" />
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#fdf0f6] text-rosa-forte">
+              <ShoppingBag className="h-5 w-5 animate-balancar" />
             </div>
             <div>
-              <h2 className="font-extrabold text-lg text-slate-900 tracking-tight">
-                Seu Carrinho
+              <h2 className="font-extrabold text-lg text-tinta tracking-tight">
+                Sua sacola
               </h2>
-              <span className="text-[11px] font-semibold text-slate-400 block -mt-1">
+              <span className="text-[11px] font-semibold text-tinta-suave block -mt-1">
                 {itens.length} {itens.length === 1 ? "item selecionado" : "itens selecionados"}
               </span>
             </div>
@@ -307,7 +308,7 @@ export default function CarrinhoLateral() {
           <button
             onClick={fecharCarrinho}
             aria-label="Fechar carrinho"
-            className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors"
+            className="rounded-xl p-2 text-tinta-suave hover:bg-[#f3eef8] hover:text-tinta transition-colors"
           >
             <X className="h-5 w-5" />
           </button>
@@ -317,19 +318,21 @@ export default function CarrinhoLateral() {
         <div className="flex-1 overflow-y-auto py-4 space-y-3 custom-scrollbar">
           {itens.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center text-center p-6 space-y-3">
-              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-slate-50 border border-slate-100 text-slate-300">
-                <ShoppingBag className="h-10 w-10" />
+              <div className="relative flex h-24 w-24 items-center justify-center rounded-full bg-[#fdf0f6] text-rosa-forte">
+                <ShoppingBag className="h-11 w-11 animate-flutuar" />
+                <Balao className="absolute -right-5 -top-6 w-8 animate-balao" cor="#81d4fa" />
+                <Estrela className="absolute -left-3 bottom-1 w-5 animate-piscar-estrela" />
               </div>
-              <p className="font-extrabold text-slate-800 text-sm">
-                Seu carrinho está vazio
+              <p className="font-extrabold text-tinta text-sm">
+                Sua sacola está vazia
               </p>
-              <p className="text-xs text-slate-400 leading-relaxed max-w-[200px]">
-                Explore o nosso catálogo e adicione suas peças favoritas!
+              <p className="text-xs text-tinta-suave leading-relaxed max-w-[200px]">
+                Que tal escolher umas roupinhas cheias de cor para os pequenos?
               </p>
               <button
                 type="button"
                 onClick={handleVerMaisProdutos}
-                className="mt-2 rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-bold text-white hover:bg-slate-800 transition-all"
+                className="btn-primario mt-3 px-6 py-3 text-sm"
               >
                 Ver Produtos
               </button>
@@ -347,9 +350,9 @@ export default function CarrinhoLateral() {
               return (
                 <div
                   key={`${item.id || item.slug}-${item.tamanho}-${item.cor || ""}`}
-                  className="flex items-center gap-3.5 rounded-2xl border border-slate-200 bg-slate-50/50 p-3 transition-all hover:border-slate-300 hover:bg-slate-50"
+                  className="flex items-center gap-3.5 rounded-2xl border border-linha bg-[#faf7fc]/50 p-3 transition-all hover:border-linha hover:bg-[#faf7fc]"
                 >
-                  <div className="relative h-18 w-18 overflow-hidden rounded-xl bg-white border border-slate-200 flex-shrink-0">
+                  <div className="relative h-18 w-18 overflow-hidden rounded-xl bg-white border border-linha flex-shrink-0">
                     <Image
                       src={item.imagemUrl || item.imagem || "/placeholder.png"}
                       alt={item.nome || "Produto"}
@@ -359,7 +362,7 @@ export default function CarrinhoLateral() {
                   </div>
 
                   <div className="flex-1 min-w-0">
-                    <h4 className="text-xs font-extrabold text-slate-900 truncate">
+                    <h4 className="text-xs font-extrabold text-tinta truncate">
                       {item.nome}
                     </h4>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -367,18 +370,18 @@ export default function CarrinhoLateral() {
                         Tam: {item.tamanho}
                       </span>
                       {item.cor && String(item.cor).trim() && (
-                        <span className="inline-flex items-center rounded-lg bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700 border border-rose-200">
+                        <span className="inline-flex items-center rounded-lg bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rosa-forte border border-rose-200">
                           Cor: {item.cor}
                         </span>
                       )}
                     </div>
 
                     <div className="mt-1.5 flex items-baseline gap-1.5">
-                      <p className="text-xs font-black text-slate-900">
+                      <p className="text-xs font-black text-tinta">
                         {formatador.format(item.preco * item.quantidade)}
                       </p>
                       {temDesconto && (
-                        <span className="text-[10px] font-medium text-slate-400 line-through">
+                        <span className="text-[10px] font-medium text-tinta-suave line-through">
                           {formatador.format(item.precoOriginal! * item.quantidade)}
                         </span>
                       )}
@@ -395,12 +398,12 @@ export default function CarrinhoLateral() {
                         )
                       }
                       aria-label="Remover item"
-                      className="text-slate-400 hover:text-red-500 transition-colors p-1 rounded-lg hover:bg-red-50"
+                      className="text-tinta-suave hover:text-red-500 transition-colors p-1 rounded-lg hover:bg-red-50"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
 
-                    <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2 py-1 shadow-sm">
+                    <div className="flex items-center gap-1.5 rounded-xl border border-linha bg-white px-2 py-1 shadow-sm">
                       <button
                         onClick={() =>
                           atualizarQuantidade(
@@ -412,14 +415,14 @@ export default function CarrinhoLateral() {
                         }
                         disabled={carregandoEsteItem || item.quantidade <= 1}
                         aria-label="Diminuir quantidade"
-                        className="text-slate-500 hover:text-amber-600 transition-colors p-0.5 disabled:opacity-30"
+                        className="text-tinta-suave hover:text-amber-600 transition-colors p-0.5 disabled:opacity-30"
                       >
                         <Minus className="h-3 w-3" />
                       </button>
 
-                      <span className="text-xs font-extrabold w-4 text-center text-slate-800">
+                      <span className="text-xs font-extrabold w-4 text-center text-tinta">
                         {carregandoEsteItem ? (
-                          <Loader2 className="h-3 w-3 animate-spin mx-auto text-slate-500" />
+                          <Loader2 className="h-3 w-3 animate-spin mx-auto text-tinta-suave" />
                         ) : (
                           item.quantidade
                         )}
@@ -429,7 +432,7 @@ export default function CarrinhoLateral() {
                         onClick={() => handleAumentarQuantidade(item)}
                         disabled={carregandoEsteItem}
                         aria-label="Aumentar quantidade"
-                        className="text-slate-500 hover:text-amber-600 transition-colors p-0.5 disabled:opacity-30"
+                        className="text-tinta-suave hover:text-amber-600 transition-colors p-0.5 disabled:opacity-30"
                       >
                         <Plus className="h-3 w-3" />
                       </button>
@@ -443,24 +446,24 @@ export default function CarrinhoLateral() {
 
         {/* Rodapé com Cupom e Detalhamento */}
         {itens.length > 0 && (
-          <div className="border-t border-slate-100 pt-4 space-y-3">
+          <div className="border-t border-linha pt-4 space-y-3">
             {/* Seção Cupom */}
             <div className="space-y-1">
               {!cupomAplicado ? (
                 <form onSubmit={handleAplicarCupom} className="flex gap-2">
                   <div className="relative flex-1">
-                    <Ticket className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                    <Ticket className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-tinta-suave" />
                     <input
                       type="text"
                       placeholder="Cupom de desconto"
                       value={cupomTexto}
                       onChange={(e) => setCupomTexto(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 py-2 text-xs font-semibold uppercase placeholder:normal-case placeholder:text-slate-400 focus:border-amber-500 focus:bg-white focus:outline-none transition-all"
+                      className="w-full rounded-xl border border-linha bg-[#faf7fc] pl-9 pr-3 py-2 text-xs font-semibold uppercase placeholder:normal-case placeholder:text-tinta-suave focus:border-amber-500 focus:bg-white focus:outline-none transition-all"
                     />
                   </div>
                   <button
                     type="submit"
-                    className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 active:scale-95 transition-all"
+                    className="rounded-xl bg-tinta px-4 py-2 text-xs font-bold text-white hover:bg-tinta active:scale-95 transition-all"
                   >
                     Aplicar
                   </button>
@@ -475,7 +478,7 @@ export default function CarrinhoLateral() {
                   </div>
                   <button
                     onClick={handleRemoverCupom}
-                    className="text-[11px] font-bold text-emerald-700 hover:text-red-600 underline"
+                    className="text-[11px] font-bold text-emerald-700 hover:text-rosa-forte underline"
                   >
                     Remover
                   </button>
@@ -489,8 +492,8 @@ export default function CarrinhoLateral() {
             </div>
 
             {/* Detalhamento de Valores */}
-            <div className="space-y-2 rounded-2xl bg-slate-50 p-3.5 border border-slate-100 text-xs">
-              <div className="flex justify-between items-center text-slate-500 font-medium">
+            <div className="space-y-2 rounded-2xl bg-[#faf7fc] p-3.5 border border-linha text-xs">
+              <div className="flex justify-between items-center text-tinta-suave font-medium">
                 <span>Subtotal:</span>
                 <span>{formatador.format(subtotalOriginal)}</span>
               </div>
@@ -504,11 +507,11 @@ export default function CarrinhoLateral() {
                 </div>
               )}
 
-              <div className="border-t border-slate-200/60 my-1" />
+              <div className="border-t border-linha/60 my-1" />
 
-              <div className="flex justify-between items-center text-base font-extrabold text-slate-900 pt-0.5">
+              <div className="flex justify-between items-center text-base font-extrabold text-tinta pt-0.5">
                 <span>Total a pagar:</span>
-                <span className="text-xl font-black text-slate-900">
+                <span className="text-xl font-black text-tinta">
                   {formatador.format(totalFinal)}
                 </span>
               </div>
@@ -519,16 +522,16 @@ export default function CarrinhoLateral() {
               <button
                 type="button"
                 onClick={handleFinalizarCompra}
-                className="w-full flex items-center justify-center gap-2 rounded-2xl bg-slate-900 py-3.5 text-xs font-black uppercase tracking-wider text-white shadow-lg shadow-slate-200 hover:bg-slate-800 active:scale-95 transition-all"
+                className="btn-primario w-full py-4 text-base"
               >
-                <span>Finalizar Compra</span>
+                <span>Finalizar compra</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
 
               <button
                 type="button"
                 onClick={handleVerMaisProdutos}
-                className="w-full rounded-2xl border border-slate-200 bg-white py-3 text-xs font-extrabold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-all"
+                className="w-full rounded-2xl border border-linha bg-white py-3 text-xs font-extrabold text-tinta hover:bg-[#faf7fc] hover:text-tinta transition-all"
               >
                 Ver mais produtos
               </button>
@@ -537,7 +540,7 @@ export default function CarrinhoLateral() {
             <button
               type="button"
               onClick={limparCarrinho}
-              className="w-full text-center text-[11px] font-bold text-slate-400 hover:text-red-500 transition-colors pt-1"
+              className="w-full text-center text-[11px] font-bold text-tinta-suave hover:text-red-500 transition-colors pt-1"
             >
               Esvaziar carrinho
             </button>

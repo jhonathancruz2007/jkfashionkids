@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, Suspense } from "react"
 import { useSearchParams, useRouter, usePathname } from "next/navigation"
 import { CardProduto, Produto } from "@/components/CartaoProduto"
+import { Nuvem, Estrela, Brilho, Revelar } from "@/components/Enfeites"
 import {
   ShoppingBag,
   Loader2,
@@ -22,7 +23,7 @@ const FAIXAS_IDADE = [
     id: "todos",
     label: "Todas",
     query: "todos",
-    activeColor: "bg-slate-900 border-slate-900 text-white shadow-slate-200",
+    activeColor: "bg-tinta border-tinta text-white shadow-slate-200",
   },
   {
     id: "0-1",
@@ -57,7 +58,7 @@ const FAIXAS_IDADE = [
     label: "+9 anos",
     query: "9-plus",
     aliases: ["mais-9-anos", "9-plus", "9+", "9 anos"],
-    activeColor: "bg-purple-500 border-purple-500 text-white shadow-purple-200",
+    activeColor: "bg-lilas border-lilas text-white shadow-purple-200",
   },
 ]
 
@@ -281,6 +282,10 @@ function CatalogoConteudo() {
 
     const idadeParam = searchParams.get("idade")
     setIdadeSelecionada(idadeParam || "todos")
+
+    // Busca feita pelo campo do topo do site
+    const buscaParam = searchParams.get("busca")
+    if (buscaParam !== null) setBusca(buscaParam)
   }, [searchParams])
 
   useEffect(() => {
@@ -668,46 +673,47 @@ function CatalogoConteudo() {
 
   if (carregando) {
     return (
-      <div className="flex h-screen items-center justify-center bg-slate-50">
+      <div className="flex h-screen items-center justify-center bg-[#faf7fc]">
         <Loader2 className="h-8 w-8 animate-spin text-amber-500" />
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 py-6 sm:py-10 font-sans text-slate-800">
-      <div className="mx-auto max-w-[1800px] px-4 sm:px-8 xl:px-12">
+    <div className="min-h-screen bg-white pb-10 font-sans text-tinta">
+      <div className="layout-container">
         {/* CABEÇALHO */}
-        <div className="mb-5 sm:mb-6 border-b border-slate-200 pb-5 sm:pb-6">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="relative -mx-4 mb-5 overflow-hidden bg-gradient-to-r from-[#fde4ee] via-[#ede5f8] to-[#dff3fd] px-4 py-6 sm:mb-6 sm:py-8 md:mx-0 md:mt-6 md:rounded-[28px] md:px-8">
+          <Nuvem className="absolute -right-4 top-3 w-24 animate-flutuar-lento opacity-90 md:right-[38%] md:w-28" />
+          <Estrela className="absolute right-10 bottom-4 w-5 animate-piscar-estrela md:right-[46%]" />
+          <Brilho className="absolute left-[45%] top-5 hidden w-4 animate-piscar-estrela md:block" cor="#b39ddb" style={{ animationDelay: "0.8s" }} />
+          <div className="relative flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">
-                Catálogo
+              <h1 className="text-3xl sm:text-4xl font-bold text-tinta">
+                Nossas roupinhas
               </h1>
-              <p className="mt-1 text-xs sm:text-sm font-medium text-slate-500">
-                Encontre a peça perfeita para cada momento.
+              <p className="mt-1 text-sm font-medium text-tinta-suave">
+                Escolha por idade, estação ou tamanho e encontre a peça perfeita.
               </p>
             </div>
 
             {/* Busca sempre visível */}
             <div className="w-full lg:max-w-xl">
-              <label className="mb-1.5 block text-xs font-bold text-slate-700">
-                Buscar produto
-              </label>
+              <label className="sr-only">Buscar produto</label>
               <div className="relative">
-                <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-tinta-suave" />
                 <input
                   type="text"
-                  placeholder="Digite o nome da peça..."
+                  placeholder="Buscar nesta lista: conjunto, body, vestido…"
                   value={busca}
                   onChange={(e) => setBusca(e.target.value)}
-                  className="w-full rounded-2xl border border-slate-200 bg-white py-3 pl-10 pr-10 text-xs text-slate-800 shadow-sm placeholder:text-slate-400 focus:border-slate-800 focus:outline-none transition-all"
+                  className="h-12 w-full rounded-full border border-white bg-white/90 pl-10 pr-10 text-sm text-tinta shadow-sm placeholder:text-tinta-suave focus:border-rosa focus:outline-none focus:ring-4 focus:ring-rosa/15 transition-all"
                 />
                 {busca && (
                   <button
                     type="button"
                     onClick={() => setBusca("")}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-800"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-tinta-suave hover:bg-[#f3eef8] hover:text-tinta"
                     aria-label="Limpar busca"
                   >
                     <X className="h-4 w-4" />
@@ -722,7 +728,7 @@ function CatalogoConteudo() {
             <button
               type="button"
               onClick={() => setFiltroMobileAberto(true)}
-              className="flex items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white px-4 py-3 text-xs font-bold text-slate-700 shadow-sm transition-all active:scale-[0.98]"
+              className="flex items-center justify-center gap-2 rounded-2xl border border-linha bg-white px-4 py-3 text-xs font-bold text-tinta shadow-sm transition-all active:scale-[0.98]"
             >
               <SlidersHorizontal className="h-4 w-4" />
               Filtros
@@ -731,7 +737,7 @@ function CatalogoConteudo() {
             <select
               value={ordenacao}
               onChange={(e) => setOrdenacao(e.target.value)}
-              className="w-full rounded-2xl border border-slate-300 bg-white px-3.5 py-3 text-xs font-bold text-slate-700 shadow-sm focus:border-slate-800 focus:outline-none"
+              className="w-full rounded-2xl border border-linha bg-white px-3.5 py-3 text-xs font-bold text-tinta shadow-sm focus:border-tinta focus:outline-none"
               aria-label="Ordenar produtos"
             >
               <option value="relevancia">Ordenar: Relevância</option>
@@ -743,13 +749,13 @@ function CatalogoConteudo() {
           </div>
         </div>
 
-        {/* ESTAÇÃO */}
-        <div className="mb-5 sm:mb-6 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm">
+        {/* ESTAÇÃO (atalho no celular; no computador fica na lateral) */}
+        <div className="mb-3 rounded-full border border-linha bg-white p-1 lg:hidden">
           <div className="grid grid-cols-3 gap-1">
             {[
               { label: "Todas", value: "todos" },
-              { label: "❄️ Inverno", value: "inverno" },
-              { label: "☀️ Verão", value: "verao" },
+              { label: "Inverno", value: "inverno" },
+              { label: "Verão", value: "verao" },
             ].map((estacao) => {
               const ativo = estacaoSelecionada === estacao.value
 
@@ -759,10 +765,10 @@ function CatalogoConteudo() {
                   type="button"
                   onClick={() => alterarFiltroEstacao(estacao.value)}
                   aria-pressed={ativo}
-                  className={`rounded-xl px-3 py-2.5 text-xs sm:text-sm font-bold transition-all ${
+                  className={`rounded-full px-3 py-2 text-xs sm:text-sm font-bold transition-all ${
                     ativo
-                      ? "bg-slate-900 text-white shadow-sm"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                      ? "bg-tinta text-white shadow-sm"
+                      : "text-tinta-suave hover:bg-[#f3eef8] hover:text-tinta"
                   }`}
                 >
                   {estacao.label}
@@ -772,10 +778,10 @@ function CatalogoConteudo() {
           </div>
         </div>
 
-        {/* ENCONTRE POR IDADE */}
-        <div className="mb-6 sm:mb-7 rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-sm">
-          <div className="mb-2.5 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-800">
+        {/* ENCONTRE POR IDADE (atalho no celular) */}
+        <div className="mb-5 lg:hidden">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-tinta">
               <Gift className="h-4 w-4 shrink-0 text-amber-500" />
               <span>Encontre por idade:</span>
             </div>
@@ -784,7 +790,7 @@ function CatalogoConteudo() {
               <button
                 type="button"
                 onClick={() => alterarFiltroIdade("todos")}
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-200"
+                className="inline-flex items-center gap-1 rounded-xl border border-linha bg-[#f3eef8] px-2.5 py-1 text-[11px] font-bold text-tinta hover:bg-[#f3eef8]"
               >
                 <X className="h-3 w-3" /> Limpar
               </button>
@@ -806,7 +812,7 @@ function CatalogoConteudo() {
                   className={`shrink-0 rounded-full border px-3.5 py-1.5 sm:px-4 sm:py-2 text-xs font-bold whitespace-nowrap transition-all ${
                     estaAtivo
                       ? `${item.activeColor} scale-105 shadow-sm`
-                      : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                      : "border-linha bg-[#faf7fc] text-tinta-suave hover:bg-[#f3eef8] hover:text-tinta"
                   }`}
                 >
                   {item.label}
@@ -819,7 +825,7 @@ function CatalogoConteudo() {
         {/* RESUMO DOS RESULTADOS */}
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-sm font-extrabold text-slate-900">
+            <p className="text-sm font-extrabold text-tinta">
               {produtosFiltrados.length} {produtosFiltrados.length === 1 ? "produto encontrado" : "produtos encontrados"}
             </p>
 
@@ -828,14 +834,14 @@ function CatalogoConteudo() {
                 {filtrosAtivos.map((filtro) => (
                   <span
                     key={`${filtro.tipo}-${filtro.label}`}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-600 shadow-sm"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-linha bg-white px-2.5 py-1 text-[10px] font-bold text-tinta-suave shadow-sm"
                   >
                     {filtro.label}
                     {filtro.tipo === "busca" ? (
                       <button
                         type="button"
                         onClick={() => setBusca("")}
-                        className="text-slate-400 hover:text-slate-900"
+                        className="text-tinta-suave hover:text-tinta"
                         aria-label="Remover busca"
                       >
                         <X className="h-3 w-3" />
@@ -844,7 +850,7 @@ function CatalogoConteudo() {
                       <button
                         type="button"
                         onClick={() => limparFiltroIndividual(filtro.tipo)}
-                        className="text-slate-400 hover:text-slate-900"
+                        className="text-tinta-suave hover:text-tinta"
                         aria-label={`Remover filtro ${filtro.label}`}
                       >
                         <X className="h-3 w-3" />
@@ -858,14 +864,14 @@ function CatalogoConteudo() {
 
           {/* Ordenação desktop */}
           <div className="hidden lg:flex items-center gap-2">
-            <label htmlFor="ordenacao-desktop" className="text-xs font-bold text-slate-500">
+            <label htmlFor="ordenacao-desktop" className="text-xs font-bold text-tinta-suave">
               Ordenar por:
             </label>
             <select
               id="ordenacao-desktop"
               value={ordenacao}
               onChange={(e) => setOrdenacao(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 shadow-sm focus:border-slate-800 focus:outline-none"
+              className="rounded-xl border border-linha bg-white px-3.5 py-2.5 text-xs font-bold text-tinta shadow-sm focus:border-tinta focus:outline-none"
             >
               <option value="relevancia">Relevância</option>
               <option value="menor-preco">Menor preço</option>
@@ -883,35 +889,35 @@ function CatalogoConteudo() {
             className={
               filtroMobileAberto
                 ? "fixed inset-0 z-50 flex flex-col overflow-y-auto bg-white p-5"
-                : "hidden lg:block"
+                : "hidden lg:block lg:sticky lg:top-32 lg:self-start lg:max-h-[calc(100vh-9rem)] lg:overflow-y-auto sem-scrollbar"
             }
           >
             <div className="flex h-full flex-col">
-              <div className="flex items-center justify-between border-b border-slate-200 pb-3 lg:hidden">
-                <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+              <div className="flex items-center justify-between border-b border-linha pb-3 lg:hidden">
+                <h2 className="flex items-center gap-2 text-base font-bold text-tinta">
                   <SlidersHorizontal className="h-4 w-4" /> Filtros
                 </h2>
                 <button
                   type="button"
                   onClick={() => setFiltroMobileAberto(false)}
-                  className="rounded-xl bg-slate-100 p-1.5 text-slate-700 hover:bg-slate-200"
+                  className="rounded-xl bg-[#f3eef8] p-1.5 text-tinta hover:bg-[#f3eef8]"
                   aria-label="Fechar filtros"
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
 
-              <div className="rounded-3xl bg-white pt-5 lg:border lg:border-slate-200 lg:p-6 lg:shadow-sm lg:pt-6 lg:min-w-0">
+              <div className="rounded-3xl bg-white pt-5 lg:border lg:border-linha lg:p-6 lg:shadow-sm lg:pt-6 lg:min-w-0">
                 <div className="hidden items-center justify-between lg:flex">
-                  <h3 className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-700">
-                    <SlidersHorizontal className="h-3.5 w-3.5 text-slate-500" />
+                  <h3 className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-tinta">
+                    <SlidersHorizontal className="h-3.5 w-3.5 text-tinta-suave" />
                     Filtros
                   </h3>
                   {temFiltrosAtivos && (
                     <button
                       type="button"
                       onClick={limparFiltros}
-                      className="flex items-center gap-1 text-[11px] font-bold text-slate-600 hover:text-slate-900 hover:underline"
+                      className="flex items-center gap-1 text-[11px] font-bold text-tinta-suave hover:text-tinta hover:underline"
                     >
                       <RotateCcw className="h-3 w-3" />
                       Limpar
@@ -922,7 +928,7 @@ function CatalogoConteudo() {
                 <div className="space-y-6">
                   {/* Gênero */}
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">Gênero</label>
+                    <label className="text-xs font-bold text-tinta">Gênero</label>
                     <div className="grid grid-cols-2 gap-2">
                       {[
                         { label: "Todos", value: "todos" },
@@ -938,8 +944,8 @@ function CatalogoConteudo() {
                             onClick={() => alterarFiltroGenero(gen.value)}
                             className={`flex min-w-0 items-center justify-center gap-1 rounded-2xl border px-3 py-2 text-[11px] sm:text-xs font-bold transition-all ${
                               ativo
-                                ? "border-slate-900 bg-slate-900 text-white shadow-sm"
-                                : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                                ? "border-tinta bg-tinta text-white shadow-sm"
+                                : "border-linha bg-[#faf7fc] text-tinta-suave hover:bg-[#f3eef8] hover:text-tinta"
                             }`}
                           >
                             {ativo && <Check className="h-3 w-3 shrink-0 text-pink-400" />}
@@ -952,7 +958,7 @@ function CatalogoConteudo() {
 
                   {/* Estação */}
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">Estação</label>
+                    <label className="text-xs font-bold text-tinta">Estação</label>
                     <div className="grid grid-cols-3 gap-1.5">
                       {[
                         { label: "Todas", value: "todos" },
@@ -967,8 +973,8 @@ function CatalogoConteudo() {
                             onClick={() => alterarFiltroEstacao(estacao.value)}
                             className={`flex items-center justify-center rounded-2xl border px-1.5 py-2 text-[11px] sm:text-xs font-bold transition-all ${
                               ativo
-                                ? "border-slate-900 bg-slate-900 text-white shadow-sm"
-                                : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                                ? "border-tinta bg-tinta text-white shadow-sm"
+                                : "border-linha bg-[#faf7fc] text-tinta-suave hover:bg-[#f3eef8] hover:text-tinta"
                             }`}
                           >
                             {estacao.label}
@@ -980,7 +986,7 @@ function CatalogoConteudo() {
 
                   {/* Categorias */}
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">Categorias</label>
+                    <label className="text-xs font-bold text-tinta">Categorias</label>
                     <div className="relative">
                       <button
                         type="button"
@@ -988,7 +994,7 @@ function CatalogoConteudo() {
                           setCategoriasAberto((aberto) => !aberto)
                           setTamanhosAberto(false)
                         }}
-                        className="flex w-full items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 transition-all"
+                        className="flex w-full items-center justify-between rounded-2xl border border-linha bg-[#faf7fc] px-3.5 py-2.5 text-xs font-semibold text-tinta hover:bg-[#f3eef8] transition-all"
                       >
                         <span className="truncate capitalize">
                           {categoriaSelecionada === "todos"
@@ -996,14 +1002,14 @@ function CatalogoConteudo() {
                             : categoriaSelecionada}
                         </span>
                         <ChevronDown
-                          className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${
+                          className={`h-4 w-4 shrink-0 text-tinta-suave transition-transform duration-200 ${
                             categoriasAberto ? "rotate-180" : ""
                           }`}
                         />
                       </button>
 
                       {categoriasAberto && (
-                        <div className="absolute left-0 right-0 top-full z-30 mt-2 max-h-56 space-y-1 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+                        <div className="absolute left-0 right-0 top-full z-30 mt-2 max-h-56 space-y-1 overflow-y-auto rounded-2xl border border-linha bg-white p-2 shadow-xl">
                           <button
                             type="button"
                             onClick={() => {
@@ -1012,8 +1018,8 @@ function CatalogoConteudo() {
                             }}
                             className={`w-full rounded-xl px-3 py-2 text-left text-xs transition-all ${
                               categoriaSelecionada === "todos"
-                                ? "bg-slate-900 font-bold text-white"
-                                : "font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                                ? "bg-tinta font-bold text-white"
+                                : "font-medium text-tinta-suave hover:bg-[#f3eef8] hover:text-tinta"
                             }`}
                           >
                             Todas as categorias
@@ -1029,8 +1035,8 @@ function CatalogoConteudo() {
                               }}
                               className={`w-full rounded-xl px-3 py-2 text-left text-xs capitalize transition-all ${
                                 categoriaSelecionada === cat
-                                  ? "bg-slate-900 font-bold text-white"
-                                  : "font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                                  ? "bg-tinta font-bold text-white"
+                                  : "font-medium text-tinta-suave hover:bg-[#f3eef8] hover:text-tinta"
                               }`}
                             >
                               {cat}
@@ -1045,7 +1051,7 @@ function CatalogoConteudo() {
                   {tamanhosDisponiveis.length > 0 && (
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
-                        <label className="text-xs font-bold text-slate-700">Tamanho</label>
+                        <label className="text-xs font-bold text-tinta">Tamanho</label>
                         {tamanhoSelecionado !== "todos" && (
                           <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-700">
                             {tamanhoSelecionado}
@@ -1060,7 +1066,7 @@ function CatalogoConteudo() {
                             setTamanhosAberto((aberto) => !aberto)
                             setCategoriasAberto(false)
                           }}
-                          className="flex w-full items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-800 shadow-sm hover:bg-slate-100 transition-all"
+                          className="flex w-full items-center justify-between rounded-2xl border border-linha bg-[#faf7fc] px-3.5 py-2.5 text-xs font-semibold text-tinta shadow-sm hover:bg-[#f3eef8] transition-all"
                         >
                           <span className="truncate">
                             {tamanhoSelecionado === "todos"
@@ -1068,14 +1074,14 @@ function CatalogoConteudo() {
                               : tamanhoSelecionado}
                           </span>
                           <ChevronDown
-                            className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${
+                            className={`h-4 w-4 shrink-0 text-tinta-suave transition-transform duration-200 ${
                               tamanhosAberto ? "rotate-180" : ""
                             }`}
                           />
                         </button>
 
                         {tamanhosAberto && (
-                          <div className="absolute left-0 right-0 top-full z-30 mt-2 max-h-60 space-y-2.5 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xl">
+                          <div className="absolute left-0 right-0 top-full z-30 mt-2 max-h-60 space-y-2.5 overflow-y-auto rounded-2xl border border-linha bg-white p-2.5 shadow-xl">
                             <button
                               type="button"
                               onClick={() => {
@@ -1084,8 +1090,8 @@ function CatalogoConteudo() {
                               }}
                               className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-bold transition-all ${
                                 tamanhoSelecionado === "todos"
-                                  ? "bg-slate-900 text-white"
-                                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                                  ? "bg-tinta text-white"
+                                  : "text-tinta-suave hover:bg-[#f3eef8] hover:text-tinta"
                               }`}
                             >
                               <span>Todos</span>
@@ -1094,7 +1100,7 @@ function CatalogoConteudo() {
                               )}
                             </button>
 
-                            <div className="border-t border-slate-100" />
+                            <div className="border-t border-linha" />
 
                             <div className="grid grid-cols-4 gap-1.5">
                               {tamanhosDisponiveis.map((tam) => {
@@ -1109,8 +1115,8 @@ function CatalogoConteudo() {
                                     }}
                                     className={`flex items-center justify-center gap-1 rounded-xl px-1 py-2 text-xs font-bold transition-all ${
                                       ativo
-                                        ? "bg-slate-900 text-white"
-                                        : "border border-slate-100 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                                        ? "bg-tinta text-white"
+                                        : "border border-linha bg-[#faf7fc] text-tinta hover:bg-[#f3eef8]"
                                     }`}
                                   >
                                     {ativo && (
@@ -1129,7 +1135,7 @@ function CatalogoConteudo() {
 
                   {/* Idade também disponível nos filtros */}
                   <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700">Idade</label>
+                    <label className="text-xs font-bold text-tinta">Idade</label>
                     <div className="grid grid-cols-2 gap-1.5">
                       {FAIXAS_IDADE.filter((item) => item.query !== "todos").map((item) => {
                         const ativo = idadeSelecionada === item.query
@@ -1140,8 +1146,8 @@ function CatalogoConteudo() {
                             onClick={() => alterarFiltroIdade(ativo ? "todos" : item.query)}
                             className={`rounded-xl border px-2 py-2 text-[11px] font-bold transition-all ${
                               ativo
-                                ? "border-slate-900 bg-slate-900 text-white"
-                                : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                                ? "border-tinta bg-tinta text-white"
+                                : "border-linha bg-[#faf7fc] text-tinta-suave hover:bg-[#f3eef8]"
                             }`}
                           >
                             {item.label}
@@ -1154,18 +1160,18 @@ function CatalogoConteudo() {
               </div>
 
               {filtroMobileAberto && (
-                <div className="mt-auto flex gap-2 border-t border-slate-100 pt-4 lg:hidden">
+                <div className="mt-auto flex gap-2 border-t border-linha pt-4 lg:hidden">
                   <button
                     type="button"
                     onClick={limparFiltros}
-                    className="w-1/3 rounded-2xl bg-slate-100 py-3 text-xs font-bold text-slate-700 hover:bg-slate-200"
+                    className="w-1/3 rounded-2xl bg-[#f3eef8] py-3 text-xs font-bold text-tinta hover:bg-[#f3eef8]"
                   >
                     Limpar
                   </button>
                   <button
                     type="button"
                     onClick={() => setFiltroMobileAberto(false)}
-                    className="w-2/3 rounded-2xl bg-slate-900 py-3 text-xs font-bold text-white shadow-md"
+                    className="w-2/3 rounded-2xl bg-tinta py-3 text-xs font-bold text-white shadow-md"
                   >
                     Ver ({produtosFiltrados.length})
                   </button>
@@ -1177,18 +1183,18 @@ function CatalogoConteudo() {
           {/* PRODUTOS */}
           <main className="min-w-0">
             {produtosFiltrados.length === 0 ? (
-              <div className="rounded-3xl border border-slate-200 bg-white p-8 sm:p-12 text-center shadow-sm">
-                <ShoppingBag className="mx-auto h-10 w-10 text-slate-300" />
-                <p className="mt-3 text-sm font-bold text-slate-800">
+              <div className="rounded-3xl border border-linha bg-white p-8 sm:p-12 text-center shadow-sm">
+                <ShoppingBag className="mx-auto h-10 w-10 text-tinta-suave/60" />
+                <p className="mt-3 text-sm font-bold text-tinta">
                   Nenhum produto encontrado.
                 </p>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-tinta-suave">
                   Tente buscar por outro termo ou limpar os filtros aplicados.
                 </p>
                 <button
                   type="button"
                   onClick={limparFiltros}
-                  className="mt-4 inline-flex items-center justify-center rounded-2xl bg-slate-900 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition-all hover:bg-slate-800"
+                  className="mt-4 inline-flex items-center justify-center rounded-2xl bg-tinta px-5 py-2.5 text-xs font-bold text-white shadow-sm transition-all hover:bg-tinta"
                 >
                   Limpar filtros
                 </button>
@@ -1196,11 +1202,10 @@ function CatalogoConteudo() {
             ) : (
               <>
                 <div className="grid grid-cols-2 gap-3 sm:gap-6 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-                  {produtosPaginados.map((produto) => (
-                    <CardProduto
-                      key={String((produto as any).id || (produto as any)._id)}
-                      produto={produto}
-                    />
+                  {produtosPaginados.map((produto, i) => (
+                    <Revelar key={String((produto as any).id || (produto as any)._id)} atraso={(i % 4) * 70}>
+                      <CardProduto produto={produto} />
+                    </Revelar>
                   ))}
                 </div>
 
@@ -1210,7 +1215,7 @@ function CatalogoConteudo() {
                       type="button"
                       onClick={() => mudarPagina(paginaAtual - 1)}
                       disabled={paginaAtual === 1}
-                      className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="rounded-xl border border-linha bg-white px-3 py-2 text-xs font-bold text-tinta hover:bg-[#f3eef8] disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <span className="hidden sm:inline">Anterior</span>
                       <span className="sm:hidden">‹</span>
@@ -1221,7 +1226,7 @@ function CatalogoConteudo() {
                         num === "..." ? (
                           <span
                             key={`ellipsis-${index}`}
-                            className="px-1 text-xs font-bold text-slate-400"
+                            className="px-1 text-xs font-bold text-tinta-suave"
                           >
                             ...
                           </span>
@@ -1232,8 +1237,8 @@ function CatalogoConteudo() {
                             onClick={() => mudarPagina(num)}
                             className={`h-9 min-w-9 rounded-xl px-2 text-xs font-bold transition-all ${
                               paginaAtual === num
-                                ? "bg-slate-900 text-white shadow-sm"
-                                : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                                ? "bg-tinta text-white shadow-sm"
+                                : "border border-linha bg-white text-tinta hover:bg-[#f3eef8]"
                             }`}
                           >
                             {num}
@@ -1242,7 +1247,7 @@ function CatalogoConteudo() {
                       )}
                     </div>
 
-                    <span className="inline-flex items-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 sm:hidden">
+                    <span className="inline-flex items-center rounded-xl border border-linha bg-white px-3 py-2 text-xs font-bold text-tinta-suave sm:hidden">
                       Página {paginaAtual} de {totalPaginas}
                     </span>
 
@@ -1250,7 +1255,7 @@ function CatalogoConteudo() {
                       type="button"
                       onClick={() => mudarPagina(paginaAtual + 1)}
                       disabled={paginaAtual === totalPaginas}
-                      className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="rounded-xl border border-linha bg-white px-3 py-2 text-xs font-bold text-tinta hover:bg-[#f3eef8] disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <span className="hidden sm:inline">Próxima</span>
                       <span className="sm:hidden">›</span>
@@ -1270,7 +1275,7 @@ export default function CatalogoPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex h-screen items-center justify-center bg-slate-50">
+        <div className="flex h-screen items-center justify-center bg-[#faf7fc]">
           <Loader2 className="h-8 w-8 animate-spin text-amber-500" />
         </div>
       }

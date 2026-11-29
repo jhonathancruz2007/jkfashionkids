@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import type { Genero, Produto } from "@/lib/produtos"
-import CartaoProduto from "@/components/CartaoProduto"
+import { CardProduto as CartaoProduto } from "@/components/CartaoProduto"
 
 type FiltroGenero = Genero | "todos"
 

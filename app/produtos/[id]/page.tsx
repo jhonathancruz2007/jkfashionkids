@@ -23,6 +23,9 @@ import {
   RotateCcw,
   PackageCheck,
 } from "lucide-react";
+import SemFoto from "@/components/SemFoto";
+import { tocarSomSacola } from "@/lib/sons";
+import { formatarNomeProduto, imagemValida } from "@/lib/apresentacao";
 
 const ORDEM_TAMANHOS = [
   "RN", "PP", "P", "M", "G", "GG", "XG", "XGG", "EG", "EGG", "EXG",
@@ -446,7 +449,7 @@ export default function ProdutoDetalhePage() {
       ...(Array.isArray(produto.imagens) ? produto.imagens : []),
       ...(Array.isArray(produto.fotos) ? produto.fotos : []),
       ...(Array.isArray(produto.galeria) ? produto.galeria : []),
-    ].filter(Boolean);
+    ].filter(imagemValida);
 
     return Array.from(new Set(imagens));
   }, [produto]);
@@ -495,6 +498,27 @@ export default function ProdutoDetalhePage() {
 
         setProduto(produtoEncontrado);
         setImagemIndex(0);
+
+        // Estoque ao vivo do Tiny: carrega em segundo plano e substitui o
+        // estoque do banco quando chegar. Se falhar, mantém o do banco.
+        const idCarregado = String(produtoEncontrado.id || produtoEncontrado._id);
+        fetch(`/api/produtos/${idCarregado}/estoque`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((vivo) => {
+            if (!ativo || !vivo?.aoVivo) return;
+            setProduto((atual: any) =>
+              atual && String(atual.id || atual._id) === idCarregado
+                ? {
+                    ...atual,
+                    estoque: vivo.estoque,
+                    // Produto sem variações no Tiny não traz os mapas
+                    estoquePorTamanho: vivo.estoquePorTamanho ?? atual.estoquePorTamanho,
+                    estoquePorCor: vivo.estoquePorCor ?? atual.estoquePorCor,
+                  }
+                : atual
+            );
+          })
+          .catch(() => undefined);
 
         const tamanhosProduto = ordenarTamanhos(
           Array.isArray(produtoEncontrado.tamanhos) &&
@@ -622,6 +646,7 @@ export default function ProdutoDetalhePage() {
       }
 
       setSucessoAdicao(true);
+      tocarSomSacola();
 
       // Para "Adicionar ao carrinho", mantemos a atualização do contexto.
       // No "Comprar agora", o redirecionamento acontece imediatamente após
@@ -685,22 +710,22 @@ export default function ProdutoDetalhePage() {
 
   if (carregando) {
     return (
-      <div className="flex h-[70vh] items-center justify-center bg-slate-50">
-        <Loader2 className="h-8 w-8 animate-spin text-slate-700" />
+      <div className="flex h-[70vh] items-center justify-center bg-[#faf7fc]">
+        <Loader2 className="h-8 w-8 animate-spin text-tinta" />
       </div>
     );
   }
 
   if (!produto) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-20 text-center space-y-4 bg-slate-50 text-slate-800">
-        <h1 className="text-xl font-bold text-slate-900">
+      <div className="mx-auto max-w-4xl px-4 py-20 text-center space-y-4 bg-[#faf7fc] text-tinta">
+        <h1 className="text-xl font-bold text-tinta">
           Produto não encontrado
         </h1>
 
         <Link
           href="/catalogo"
-          className="inline-flex items-center gap-2 rounded-2xl bg-slate-900 px-6 py-3 text-xs font-bold text-white"
+          className="inline-flex items-center gap-2 rounded-2xl bg-tinta px-6 py-3 text-xs font-bold text-white"
         >
           <ArrowLeft className="h-4 w-4" /> Voltar ao Catálogo
         </Link>
@@ -741,11 +766,11 @@ export default function ProdutoDetalhePage() {
   const imagemAtual =
     imagemDaCor ||
     fotosGaleria[imagemIndex] ||
-    produto.imagemUrl ||
-    produto.imagem;
+    fotosGaleria[0] ||
+    "";
 
   return (
-    <div className="min-h-screen bg-slate-50 py-10 font-sans text-slate-800 relative">
+    <div className="min-h-screen bg-white py-6 md:py-10 font-sans text-tinta relative pb-28 md:pb-10">
       {toast.visivel && (
         <div className="fixed top-6 left-1/2 z-50 -translate-x-1/2 transform animate-bounce">
           <div className="flex items-center gap-2.5 rounded-2xl bg-amber-500 px-5 py-3 text-xs font-bold text-white shadow-2xl backdrop-blur-md">
@@ -758,7 +783,7 @@ export default function ProdutoDetalhePage() {
       <div className="mx-auto max-w-6xl px-4">
         <Link
           href="/catalogo"
-          className="inline-flex items-center gap-2 text-xs font-bold text-slate-500 hover:text-slate-900 mb-6 transition-colors"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-tinta-suave hover:text-rosa-forte mb-5 transition-colors"
         >
           <ArrowLeft className="h-4 w-4" /> Voltar ao Catálogo
         </Link>
@@ -780,8 +805,8 @@ export default function ProdutoDetalhePage() {
                     }}
                     className={`relative h-20 w-20 sm:w-full aspect-square flex-shrink-0 overflow-hidden rounded-2xl border-2 transition-all duration-300 ${
                       !imagemDaCor && imagemIndex === idx
-                        ? "border-slate-900 shadow-sm scale-105"
-                        : "border-slate-200 bg-white opacity-60 hover:opacity-100"
+                        ? "border-tinta shadow-sm scale-105"
+                        : "border-linha bg-white opacity-60 hover:opacity-100"
                     }`}
                   >
                     <img
@@ -794,7 +819,7 @@ export default function ProdutoDetalhePage() {
               </div>
             )}
 
-            <div className="relative flex-1 rounded-3xl border border-slate-200 bg-white p-3 shadow-sm overflow-hidden group w-full">
+            <div className="relative flex-1 rounded-[28px] bg-[#faf7fc] p-2 overflow-hidden group w-full">
               <button
                 type="button"
                 onClick={handleToggleFavorito}
@@ -806,7 +831,7 @@ export default function ProdutoDetalhePage() {
                 className={`absolute top-6 right-6 z-30 flex h-10 w-10 items-center justify-center rounded-full border backdrop-blur-md shadow-sm transition-all hover:scale-110 active:scale-95 ${
                   favoritado
                     ? "border-red-200 bg-red-50 text-red-600"
-                    : "border-slate-200 bg-white/90 text-slate-400 hover:text-slate-900"
+                    : "border-linha bg-white/90 text-tinta-suave hover:text-tinta"
                 }`}
               >
                 <Heart
@@ -824,7 +849,7 @@ export default function ProdutoDetalhePage() {
               )}
 
               <div
-                className="aspect-square w-full overflow-hidden rounded-2xl bg-slate-50 border border-slate-100 relative cursor-crosshair flex items-center justify-center"
+                className="aspect-[4/5] w-full overflow-hidden rounded-[22px] bg-white relative cursor-crosshair flex items-center justify-center"
                 onMouseEnter={() => setIsHovered(true)}
                 onMouseLeave={() => setIsHovered(false)}
                 onMouseMove={handleMouseMove}
@@ -833,7 +858,7 @@ export default function ProdutoDetalhePage() {
                   <img
                     key={imagemAtual}
                     src={imagemAtual}
-                    alt={produto.nome}
+                    alt={formatarNomeProduto(produto.nome)}
                     style={{
                       transformOrigin: `${zoomPos.x}% ${zoomPos.y}%`,
                     }}
@@ -842,31 +867,29 @@ export default function ProdutoDetalhePage() {
                     }`}
                   />
                 ) : (
-                  <div className="text-slate-400 text-xs font-semibold">
-                    Sem imagem
-                  </div>
+                  <SemFoto />
                 )}
               </div>
             </div>
           </div>
 
           {/* DETALHES DO PRODUTO */}
-          <div className="rounded-3xl border border-slate-200 bg-white p-6 md:p-8 shadow-sm space-y-6">
+          <div className="md:sticky md:top-32 rounded-[28px] border border-linha bg-white p-5 md:p-8 space-y-6">
             <div>
               {produto.categoria && (
-                <span className="text-[11px] font-extrabold uppercase text-slate-500 block mb-1">
+                <span className="text-[11px] font-extrabold uppercase text-tinta-suave block mb-1">
                   {typeof produto.categoria === "object"
                     ? produto.categoria.nome
                     : produto.categoria}
                 </span>
               )}
 
-              <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight">
-                {produto.nome}
+              <h1 className="text-2xl md:text-[2rem] font-bold leading-tight text-tinta">
+                {formatarNomeProduto(produto.nome)}
               </h1>
 
-              <div className="mt-4 flex flex-wrap items-baseline gap-3 border-b border-slate-100 pb-5">
-                <span className="text-3xl font-black text-slate-900">
+              <div className="mt-4 flex flex-wrap items-baseline gap-3 border-b border-linha pb-5">
+                <span className={`text-3xl font-extrabold ${temPromocao ? "text-rosa-forte" : "text-tinta"}`}>
                   {precoAtual.toLocaleString("pt-BR", {
                     style: "currency",
                     currency: "BRL",
@@ -874,7 +897,7 @@ export default function ProdutoDetalhePage() {
                 </span>
 
                 {temPromocao && (
-                    <span className="text-sm text-slate-400 line-through font-semibold">
+                    <span className="text-sm text-tinta-suave line-through font-semibold">
                       De {precoOriginal.toLocaleString("pt-BR", {
                         style: "currency",
                         currency: "BRL",
@@ -882,8 +905,8 @@ export default function ProdutoDetalhePage() {
                     </span>
                   )}
 
-                <div className="w-full text-xs text-slate-500 font-medium flex items-center gap-1.5 pt-1">
-                  <CreditCard className="h-4 w-4 text-slate-600" />
+                <div className="w-full text-xs text-tinta-suave font-medium flex items-center gap-1.5 pt-1">
+                  <CreditCard className="h-4 w-4 text-tinta-suave" />
                   <span>
                     ou até <strong>6x de {valorParcela}</strong> sem juros
                   </span>
@@ -895,11 +918,11 @@ export default function ProdutoDetalhePage() {
             {listaCores.length > 0 && (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-extrabold uppercase text-slate-700 flex items-center gap-1.5">
-                    <Palette className="h-3.5 w-3.5 text-slate-500" />
+                  <span className="text-xs font-extrabold uppercase text-tinta flex items-center gap-1.5">
+                    <Palette className="h-3.5 w-3.5 text-tinta-suave" />
                     Selecione a Cor/Modelo:
                     {corSelecionada && (
-                      <span className="font-normal text-slate-500">
+                      <span className="font-normal text-tinta-suave">
                         ({corSelecionada})
                       </span>
                     )}
@@ -923,10 +946,10 @@ export default function ProdutoDetalhePage() {
                         key={`${item.nome}-${idx}`}
                         type="button"
                         onClick={() => handleSelecionarCor(item.nome)}
-                        className={`h-10 px-4 rounded-2xl text-xs font-bold border transition-all flex items-center gap-2 ${
+                        className={`h-11 px-4 rounded-full text-sm font-bold capitalize border-[1.5px] transition-all flex items-center gap-2 ${
                           selecionado
-                            ? "border-slate-900 bg-slate-900 text-white shadow-sm"
-                            : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-400"
+                            ? "border-lilas-forte bg-lilas-forte text-white shadow-sm"
+                            : "border-linha bg-white text-tinta hover:border-lilas"
                         }`}
                         title={
                           possuiFoto
@@ -941,7 +964,7 @@ export default function ProdutoDetalhePage() {
                           />
                         )}
 
-                        <span>{item.nome}</span>
+                        <span>{String(item.nome).toLowerCase()}</span>
                       </button>
                     );
                   })}
@@ -953,7 +976,7 @@ export default function ProdutoDetalhePage() {
             {!produtoSemTamanhos && (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-extrabold uppercase text-slate-700">
+                  <span className="text-xs font-extrabold uppercase text-tinta">
                     Selecione o Tamanho:
                   </span>
                 </div>
@@ -968,10 +991,10 @@ export default function ProdutoDetalhePage() {
                         key={tam}
                         type="button"
                         onClick={() => setTamanhoSelecionado(tam)}
-                        className={`h-11 min-w-[48px] px-3.5 rounded-2xl text-xs font-bold uppercase border transition-all ${
+                        className={`h-12 min-w-[52px] px-4 rounded-full text-sm font-bold uppercase border-[1.5px] transition-all ${
                           selecionado
-                            ? "border-slate-900 bg-slate-900 text-white"
-                            : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-400"
+                            ? "border-tinta bg-tinta text-white"
+                            : "border-linha bg-white text-tinta hover:border-rosa"
                         }`}
                       >
                         <span
@@ -1008,7 +1031,7 @@ export default function ProdutoDetalhePage() {
                   <button
                     type="button"
                     onClick={() => setModalAviseMe(true)}
-                    className="w-full flex items-center justify-center gap-2 rounded-2xl bg-slate-800 py-4 text-xs font-black uppercase text-white hover:bg-slate-900 transition-colors"
+                    className="w-full flex items-center justify-center gap-2 rounded-2xl bg-tinta py-4 text-xs font-black uppercase text-white hover:bg-[#3b3157] transition-colors"
                   >
                     <Bell className="h-4 w-4" /> Avisar-me quando chegar
                   </button>
@@ -1019,7 +1042,7 @@ export default function ProdutoDetalhePage() {
                     type="button"
                     onClick={handleComprarAgora}
                     disabled={adicionando}
-                    className="w-full flex items-center justify-center gap-2 rounded-2xl bg-slate-900 py-4 text-xs font-black uppercase tracking-wide text-white shadow-sm transition-all hover:bg-slate-800 hover:-translate-y-0.5 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-70"
+                    className="btn-primario w-full py-4 text-base"
                   >
                     {adicionando ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -1031,12 +1054,10 @@ export default function ProdutoDetalhePage() {
 
                   <button
                     type="button"
-                    onClick={handleAdicionarCarrinho}
+                    onClick={() => handleAdicionarCarrinho()}
                     disabled={adicionando}
-                    className={`w-full flex items-center justify-center gap-2 rounded-2xl border py-3.5 text-xs font-black uppercase tracking-wide transition-all disabled:cursor-not-allowed disabled:opacity-70 ${
-                      sucessoAdicao
-                        ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                        : "border-slate-200 bg-white text-slate-800 hover:border-slate-400 hover:bg-slate-50"
+                    className={`btn-secundario w-full py-3.5 text-base ${
+                      sucessoAdicao ? "!border-emerald-300 !bg-emerald-50 !text-emerald-700" : ""
                     }`}
                   >
                     {sucessoAdicao ? (
@@ -1044,25 +1065,25 @@ export default function ProdutoDetalhePage() {
                     ) : (
                       <ShoppingBag className="h-4 w-4" />
                     )}
-                    {sucessoAdicao ? "Adicionado ao carrinho" : "Adicionar ao carrinho"}
+                    {sucessoAdicao ? "Adicionado à sacola" : "Adicionar à sacola"}
                   </button>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
-                    <div className="flex items-center gap-2 rounded-2xl bg-slate-50 border border-slate-100 px-3 py-2.5">
-                      <Truck className="h-4 w-4 text-slate-700 flex-shrink-0" />
-                      <span className="text-[10px] font-semibold leading-tight text-slate-600">
+                    <div className="flex items-center gap-2 rounded-2xl bg-[#faf7fc] border border-linha px-3 py-2.5">
+                      <Truck className="h-4 w-4 text-tinta flex-shrink-0" />
+                      <span className="text-[10px] font-semibold leading-tight text-tinta-suave">
                         Envio para todo o Brasil
                       </span>
                     </div>
-                    <div className="flex items-center gap-2 rounded-2xl bg-slate-50 border border-slate-100 px-3 py-2.5">
-                      <CreditCard className="h-4 w-4 text-slate-700 flex-shrink-0" />
-                      <span className="text-[10px] font-semibold leading-tight text-slate-600">
+                    <div className="flex items-center gap-2 rounded-2xl bg-[#faf7fc] border border-linha px-3 py-2.5">
+                      <CreditCard className="h-4 w-4 text-tinta flex-shrink-0" />
+                      <span className="text-[10px] font-semibold leading-tight text-tinta-suave">
                         Até 6x sem juros
                       </span>
                     </div>
-                    <div className="flex items-center gap-2 rounded-2xl bg-slate-50 border border-slate-100 px-3 py-2.5">
-                      <ShieldCheck className="h-4 w-4 text-slate-700 flex-shrink-0" />
-                      <span className="text-[10px] font-semibold leading-tight text-slate-600">
+                    <div className="flex items-center gap-2 rounded-2xl bg-[#faf7fc] border border-linha px-3 py-2.5">
+                      <ShieldCheck className="h-4 w-4 text-tinta flex-shrink-0" />
+                      <span className="text-[10px] font-semibold leading-tight text-tinta-suave">
                         Compra segura
                       </span>
                     </div>
@@ -1073,24 +1094,24 @@ export default function ProdutoDetalhePage() {
 
             {/* DESCRIÇÃO DO PRODUTO */}
             {produto.descricao && (
-              <div className="border-t border-slate-100 pt-5 space-y-2">
-                <h3 className="text-xs font-black uppercase tracking-wider text-slate-900">
+              <div className="border-t border-linha pt-5 space-y-2">
+                <h3 className="text-xs font-black uppercase tracking-wider text-tinta">
                   Descrição do Produto
                 </h3>
 
-                <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-line">
-                  {produto.descricao}
+                <p className="text-xs text-tinta-suave leading-relaxed whitespace-pre-line">
+                  {formatarNomeProduto(produto.descricao)}
                 </p>
               </div>
             )}
 
             {/* DETALHES E INFORMAÇÕES */}
-            <div className="border-t border-slate-100 pt-6 space-y-4">
+            <div className="border-t border-linha pt-6 space-y-4">
               <div>
-                <h3 className="text-xs font-black uppercase tracking-wider text-slate-900">
+                <h3 className="text-xs font-black uppercase tracking-wider text-tinta">
                   Detalhes do produto
                 </h3>
-                <div className="mt-3 rounded-2xl border border-slate-200 overflow-hidden">
+                <div className="mt-3 rounded-2xl border border-linha overflow-hidden">
                   {[
                     ["Marca", produto?.marca],
                     ["Tecido", produto?.tecido],
@@ -1103,11 +1124,11 @@ export default function ProdutoDetalhePage() {
                       <div
                         key={label}
                         className={`flex items-start justify-between gap-4 px-4 py-3 bg-white ${
-                          index < lista.length - 1 ? "border-b border-slate-100" : ""
+                          index < lista.length - 1 ? "border-b border-linha" : ""
                         }`}
                       >
-                        <span className="text-[11px] font-bold text-slate-500">{label}</span>
-                        <span className="text-[11px] font-semibold text-slate-900 text-right max-w-[65%]">
+                        <span className="text-[11px] font-bold text-tinta-suave">{label}</span>
+                        <span className="text-[11px] font-semibold text-tinta text-right max-w-[65%]">
                           {Array.isArray(valor) ? valor.join(", ") : String(valor)}
                         </span>
                       </div>
@@ -1115,7 +1136,7 @@ export default function ProdutoDetalhePage() {
                   {![produto?.marca, produto?.tecido, produto?.material, produto?.composicao, produto?.modelagem].some(
                     (valor) => valor !== undefined && valor !== null && String(valor).trim() !== ""
                   ) && (
-                    <div className="px-4 py-3 text-[11px] text-slate-500">
+                    <div className="px-4 py-3 text-[11px] text-tinta-suave">
                       Consulte a descrição acima para conhecer os detalhes desta peça.
                     </div>
                   )}
@@ -1123,32 +1144,32 @@ export default function ProdutoDetalhePage() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                <div className="rounded-2xl border border-linha bg-white p-4">
                   <div className="flex items-start gap-3">
-                    <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-slate-50 border border-slate-100">
-                      <RotateCcw className="h-5 w-5 text-slate-700" />
+                    <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-[#faf7fc] border border-linha">
+                      <RotateCcw className="h-5 w-5 text-tinta" />
                     </div>
                     <div>
-                      <p className="text-xs font-extrabold text-slate-900">
+                      <p className="text-xs font-extrabold text-tinta">
                         Trocas e devoluções
                       </p>
-                      <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
+                      <p className="mt-1.5 text-[11px] leading-relaxed text-tinta-suave">
                         Primeira troca grátis em até 7 dias após o recebimento, conforme as condições da loja. O produto deve estar sem marcas de uso e com as etiquetas originais.
                       </p>
                     </div>
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                <div className="rounded-2xl border border-linha bg-white p-4">
                   <div className="flex items-start gap-3">
-                    <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-slate-50 border border-slate-100">
-                      <MessageCircle className="h-5 w-5 text-slate-700" />
+                    <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-[#faf7fc] border border-linha">
+                      <MessageCircle className="h-5 w-5 text-tinta" />
                     </div>
                     <div>
-                      <p className="text-xs font-extrabold text-slate-900">
+                      <p className="text-xs font-extrabold text-tinta">
                         Precisa de ajuda?
                       </p>
-                      <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">
+                      <p className="mt-1.5 text-[11px] leading-relaxed text-tinta-suave">
                         Nossa equipe pode ajudar com dúvidas sobre o produto, cores, tamanhos e finalização da compra.
                       </p>
                     </div>
@@ -1156,17 +1177,17 @@ export default function ProdutoDetalhePage() {
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-slate-900 p-4 text-white shadow-sm">
+              <div className="rounded-2xl bg-gradient-to-r from-[#fde4ee] via-[#ede5f8] to-[#dff3fd] p-4 text-tinta">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div>
                     <p className="text-xs font-extrabold">
                       Compre com tranquilidade
                     </p>
-                    <p className="mt-1 text-[11px] leading-relaxed text-slate-300">
+                    <p className="mt-1 text-[11px] leading-relaxed text-tinta-suave">
                       Confira as opções da peça, escolha a variação desejada e finalize seu pedido com segurança.
                     </p>
                   </div>
-                  <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wide text-white/80">
+                  <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wide text-lilas-forte">
                     <PackageCheck className="h-5 w-5" />
                     Pedido acompanhado
                   </div>
@@ -1177,6 +1198,30 @@ export default function ProdutoDetalhePage() {
         </div>
       </div>
 
+      {/* BARRA DE COMPRA FIXA (CELULAR) */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-linha bg-white/95 px-4 py-3 shadow-[0_-8px_24px_-12px_rgba(42,35,64,0.25)] backdrop-blur md:hidden">
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1 leading-tight">
+            <span className={`block text-lg font-extrabold ${temPromocao ? "text-rosa-forte" : "text-tinta"}`}>
+              {precoAtual.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+            </span>
+            <span className="block truncate text-[11px] text-tinta-suave">
+              {produtoSemTamanhos ? "6x sem juros" : `Tamanho ${tamanhoSelecionado || "-"}${corSelecionada ? ` · ${String(corSelecionada).toLowerCase()}` : ""}`}
+            </span>
+          </div>
+          {tamanhoAtualEsgotado ? (
+            <button type="button" onClick={() => setModalAviseMe(true)} className="rounded-full bg-tinta px-5 py-3 text-sm font-bold text-white">
+              Avise-me
+            </button>
+          ) : (
+            <button type="button" onClick={handleComprarAgora} disabled={adicionando} className="btn-primario px-6 py-3 text-sm">
+              {adicionando ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShoppingBag className="h-4 w-4" />}
+              Comprar
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* MODAL AVISE-ME */}
       {modalAviseMe && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm animate-fadeIn">
@@ -1184,19 +1229,19 @@ export default function ProdutoDetalhePage() {
             <button
               type="button"
               onClick={() => setModalAviseMe(false)}
-              className="absolute top-4 right-4 rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors"
+              className="absolute top-4 right-4 rounded-full p-2 text-tinta-suave hover:bg-[#f3eef8] hover:text-tinta-suave transition-colors"
             >
               <X className="h-5 w-5" />
             </button>
 
             <div className="flex items-center gap-2 mb-2">
-              <Bell className="h-5 w-5 text-slate-900" />
-              <h3 className="text-base font-bold text-slate-900">
+              <Bell className="h-5 w-5 text-tinta" />
+              <h3 className="text-base font-bold text-tinta">
                 Avisar quando chegar
               </h3>
             </div>
 
-            <p className="text-xs text-slate-500 mb-4 leading-relaxed">
+            <p className="text-xs text-tinta-suave mb-4 leading-relaxed">
               Deixe seus dados para avisarmos assim que {produtoSemTamanhos ? "este produto" : <>o tamanho{" "}<strong>{tamanhoSelecionado}</strong></>} {corSelecionada ? `na cor/modelo ${corSelecionada}` : ""} estiver de volta ao estoque.
             </p>
 
@@ -1207,7 +1252,7 @@ export default function ProdutoDetalhePage() {
             ) : (
               <form onSubmit={handleCadastrarAviseMe} className="space-y-3">
                 <div>
-                  <label className="text-[11px] font-bold uppercase text-slate-600 block mb-1">
+                  <label className="text-[11px] font-bold uppercase text-tinta-suave block mb-1">
                     E-mail
                   </label>
 
@@ -1217,12 +1262,12 @@ export default function ProdutoDetalhePage() {
                     placeholder="seuemail@exemplo.com"
                     value={emailAviseMe}
                     onChange={(e) => setEmailAviseMe(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs focus:border-slate-900 focus:outline-none"
+                    className="w-full rounded-xl border border-linha px-3.5 py-2.5 text-xs focus:border-tinta focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-bold uppercase text-slate-600 block mb-1">
+                  <label className="text-[11px] font-bold uppercase text-tinta-suave block mb-1">
                     WhatsApp / Telefone
                   </label>
 
@@ -1231,14 +1276,14 @@ export default function ProdutoDetalhePage() {
                     placeholder="(00) 00000-0000"
                     value={telefoneAviseMe}
                     onChange={(e) => setTelefoneAviseMe(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs focus:border-slate-900 focus:outline-none"
+                    className="w-full rounded-xl border border-linha px-3.5 py-2.5 text-xs focus:border-tinta focus:outline-none"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={enviandoAviseMe}
-                  className="w-full rounded-xl bg-slate-900 py-3 text-xs font-bold text-white hover:bg-slate-800 transition-colors flex items-center justify-center gap-2"
+                  className="w-full rounded-xl bg-tinta py-3 text-xs font-bold text-white hover:bg-[#3b3157] transition-colors flex items-center justify-center gap-2"
                 >
                   {enviandoAviseMe && (
                     <Loader2 className="h-4 w-4 animate-spin" />

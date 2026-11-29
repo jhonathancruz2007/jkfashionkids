@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { PrismaClient } from "@prisma/client";
 import { jwtVerify } from "jose";
+import { chaveJwt } from "@/lib/jwt"
 
 const globalForPrisma = globalThis as unknown as { prisma: PrismaClient };
 const prisma = globalForPrisma.prisma || new PrismaClient();
@@ -14,8 +15,7 @@ async function getClienteLogado() {
     if (!token) return null;
 
     // 1. Chave secreta alinhada com a rota de Login
-    const jwtSecretKey = process.env.JWT_SECRET || "chave-secreta-fallback";
-    const secret = new TextEncoder().encode(jwtSecretKey);
+    const secret = chaveJwt();
 
     // 2. Decodifica e valida o JWT vindo do cookie
     const { payload } = await jwtVerify(token, secret);

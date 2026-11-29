@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import bcrypt from "bcryptjs"
 import { SignJWT } from "jose"
+import { chaveJwt } from "@/lib/jwt"
 import { loginSchema, registerSchema } from "@/lib/validations"
 import { enviarEmailBoasVindas } from "@/lib/email"
 
@@ -49,7 +50,10 @@ export async function POST(request: Request) {
         )
       }
 
-      const nome = "nome" in validation.data ? validation.data.nome : "Cliente"
+      const nome =
+        "nome" in validation.data && validation.data.nome
+          ? String(validation.data.nome)
+          : "Cliente"
       const senhaHash = await bcrypt.hash(senha, 10)
 
       cliente = await prisma.cliente.create({
@@ -76,11 +80,11 @@ export async function POST(request: Request) {
       }
     }
 
-    const cadastroIncompleto = !cliente.cpf || !cliente.telefone
+    // O cadastro do cliente não tem CPF; telefone é o que falta completar
+    const cadastroIncompleto = !cliente.telefone
 
     // 4. Token JWT e Cookie
-    const jwtSecretKey = process.env.JWT_SECRET || "chave-secreta-fallback"
-    const secret = new TextEncoder().encode(jwtSecretKey)
+    const secret = chaveJwt()
 
     const token = await new SignJWT({
       id: cliente.id,

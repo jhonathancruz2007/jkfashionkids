@@ -20,7 +20,7 @@ export default function VoltarAoTopo() {
       type="button"
       onClick={subir}
       aria-label="Voltar ao topo"
-      className={`group fixed bottom-6 right-6 z-50 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-r from-[#f48fb1] to-[#b39ddb] text-white shadow-lg shadow-[#f48fb1]/30 transition-all duration-300 hover:scale-110 hover:shadow-xl hover:shadow-[#b39ddb]/40 active:scale-95 ${
+      className={`group fixed bottom-24 right-4 md:bottom-6 md:right-6 z-20 flex h-11 w-11 items-center justify-center rounded-full bg-white text-tinta border border-linha shadow-lg transition-all duration-300 hover:border-rosa hover:text-rosa-forte active:scale-95 ${
         visivel ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-6 opacity-0"
       }`}
     >

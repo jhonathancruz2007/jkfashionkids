@@ -1,87 +1,57 @@
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db"; // Ajuste o caminho do seu Prisma Client
-import { resend } from "@/lib/resend";
+import { prisma } from "@/lib/prisma";
+import { enviarConfirmacaoAviseMe } from "@/lib/notificacoes";
 
+// Cadastra o "Avise-me quando chegar".
+// O aviso de volta ao estoque é enviado sozinho quando o estoque da
+// variação volta a ser maior que zero no Tiny (lib/tiny.ts →
+// sincronizarEstoqueProduto → notificarVoltaAoEstoque).
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const { produtoId, tamanho, email, telefone } = body;
+    const body = await request.json().catch(() => ({}));
+    const produtoId = String(body?.produtoId || "").trim();
+    const tamanho = String(body?.tamanho || "").trim().toUpperCase() || "ÚNICO";
+    const cor = String(body?.cor || "").trim() || null;
+    const email = String(body?.email || "").trim().toLowerCase();
+    const telefone = String(body?.telefone || "").trim() || null;
 
-    if (!produtoId || !tamanho || (!email && !telefone)) {
+    if (!produtoId || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json(
-        { erro: "Preencha os campos obrigatórios para o aviso de estoque." },
+        { erro: "Informe um e-mail válido para receber o aviso de estoque." },
         { status: 400 }
       );
     }
 
-    // 1. Busca o produto para incluir o nome no e-mail
-    const produto = await db.produto.findUnique({
+    const produto = await prisma.produto.findUnique({
       where: { id: produtoId },
+      select: { nome: true },
     });
 
     if (!produto) {
-      return NextResponse.json(
-        { erro: "Produto não encontrado." },
-        { status: 404 }
-      );
+      return NextResponse.json({ erro: "Produto não encontrado." }, { status: 404 });
     }
 
-    // 2. Salva ou atualiza no banco de dados com Prisma
-    await db.avisoEstoque.upsert({
-      where: {
-        produtoId_tamanho_email: {
-          produtoId,
-          tamanho: tamanho.toUpperCase(),
-          email,
-        },
-      },
-      update: {
-        telefone,
-        notificado: false,
-      },
-      create: {
-        produtoId,
-        tamanho: tamanho.toUpperCase(),
-        email,
-        telefone,
-        notificado: false,
-      },
+    await prisma.avisoEstoque.upsert({
+      where: { produtoId_tamanho_email: { produtoId, tamanho, email } },
+      update: { telefone, cor, notificado: false },
+      create: { produtoId, tamanho, cor, email, telefone, notificado: false },
     });
 
-    // 3. Dispara o e-mail de confirmação via Resend
-    // Nota: Em ambiente de testes do Resend, o "from" precisa ser "onboarding@resend.dev"
-    // Quando você validar seu próprio domínio no Resend, poderá usar "contato@seudominio.com"
-    await resend.emails.send({
-      from: "Sua Loja <onboarding@resend.dev>",
-      to: [email],
-      subject: `Aviso Cadastrado: ${produto.nome} (${tamanho})`,
-      html: `
-        <div style="font-family: sans-serif; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eaeaea; border-radius: 12px;">
-          <h2 style="color: #ec4899; margin-top: 0;">Pronto! Anotamos seu aviso 🔔</h2>
-          <p>Olá! Recebemos sua solicitação de aviso para o produto:</p>
-          <div style="background: #f8fafc; padding: 15px; border-radius: 8px; margin: 15px 0;">
-            <strong>${produto.nome}</strong><br/>
-            Tamanho selecionado: <span style="color: #ec4899; font-weight: bold;">${tamanho}</span>
-          </div>
-          <p>Assim que este item retornar ao nosso estoque, enviaremos um e-mail avisando para você garantir o seu!</p>
-          <hr style="border: none; border-top: 1px solid #eaeaea; margin: 20px 0;" />
-          <p style="font-size: 12px; color: #888;">Este é um e-mail automático enviado pela nossa loja.</p>
-        </div>
-      `,
-    });
+    const emailEnviado = await enviarConfirmacaoAviseMe(email, produto.nome, tamanho, cor).catch(
+      () => false
+    );
 
     return NextResponse.json(
-      { 
-        sucesso: true, 
-        mensagem: "Inscrição realizada e e-mail de confirmação enviado!" 
+      {
+        sucesso: true,
+        mensagem: emailEnviado
+          ? "Inscrição realizada e e-mail de confirmação enviado!"
+          : "Inscrição realizada! Avisaremos quando o produto voltar.",
       },
       { status: 201 }
     );
   } catch (error: any) {
     console.error("Erro na API /api/cliente/avise-me:", error);
-    return NextResponse.json(
-      { erro: "Erro interno no servidor ao cadastrar aviso." },
-      { status: 500 }
-    );
+    return NextResponse.json({ erro: "Erro interno no servidor ao cadastrar aviso." }, { status: 500 });
   }
 }

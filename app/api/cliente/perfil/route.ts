@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { jwtVerify } from "jose"
+import { chaveJwt } from "@/lib/jwt"
 import { cookies } from "next/headers"
 
 async function getClienteIdFromToken() {
@@ -10,9 +11,7 @@ async function getClienteIdFromToken() {
   if (!token) return null
 
   try {
-    const secret = new TextEncoder().encode(
-      process.env.JWT_SECRET || "chave-secreta-fallback"
-    )
+    const secret = chaveJwt()
     const { payload } = await jwtVerify(token, secret)
     return payload.id as string
   } catch (error) {
