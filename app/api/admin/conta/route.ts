@@ -1,26 +1,16 @@
 import { NextResponse } from "next/server"
 import { cookies } from "next/headers"
-import { jwtVerify } from "jose"
 import bcrypt from "bcryptjs"
 import { prisma } from "@/lib/prisma"
-import { chaveJwt } from "@/lib/jwt"
+import { assinarTokenAdmin, opcoesCookieAdmin } from "@/lib/jwt"
+import { adminDaSessao } from "@/lib/sessao-admin"
 
 export const dynamic = "force-dynamic"
 
 // Conta do administrador logado (protegida pelo proxy: só admin).
 
 async function adminLogado() {
-  const token = (await cookies()).get("admin_token")?.value
-  if (!token) return null
-  try {
-    const { payload } = await jwtVerify(token, chaveJwt())
-    const id = String(payload.sub || "")
-    if (!id) return null
-    const usuario = await prisma.cliente.findUnique({ where: { id } })
-    return usuario && String(usuario.role).toUpperCase() === "ADMIN" ? usuario : null
-  } catch {
-    return null
-  }
+  return adminDaSessao((await cookies()).get("admin_token")?.value)
 }
 
 async function senhaConfere(digitada: string, salva: string) {
@@ -62,7 +52,7 @@ export async function PUT(request: Request) {
     if (emUso) return NextResponse.json({ error: "Este e-mail já está em uso." }, { status: 409 })
   }
 
-  await prisma.cliente.update({
+  const atualizado = await prisma.cliente.update({
     where: { id: admin.id },
     data: {
       nome,
@@ -71,5 +61,14 @@ export async function PUT(request: Request) {
     },
   })
 
-  return NextResponse.json({ sucesso: true, nome, email, senhaAlterada: Boolean(novaSenha) })
+  const resposta = NextResponse.json({ sucesso: true, nome, email, senhaAlterada: Boolean(novaSenha) })
+  // Troca de senha derruba as outras sessões; esta recebe um login novo
+  if (novaSenha || email !== admin.email) {
+    resposta.cookies.set(
+      "admin_token",
+      await assinarTokenAdmin({ id: atualizado.id, email: atualizado.email, senha: atualizado.senha }),
+      opcoesCookieAdmin()
+    )
+  }
+  return resposta
 }

@@ -6,6 +6,8 @@ export const metadata: Metadata = {
     template: "%s | Admin JKfashion Kids",
   },
   description: "Painel administrativo da JKfashion Kids.",
+  // O painel não deve aparecer no Google nem em outros buscadores
+  robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
   icons: {
     icon: [{ url: "/admin-icon.svg", type: "image/svg+xml" }],
     shortcut: ["/admin-icon.svg"],

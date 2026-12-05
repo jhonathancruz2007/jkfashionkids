@@ -64,8 +64,15 @@ function FormularioLogin() {
       return;
     }
 
-    if (senha.length < 6) {
-      setErro("A senha deve ter pelo menos 6 caracteres.");
+    // Senha nova precisa de 8+ caracteres; no login, contas antigas com
+    // senha menor continuam entrando normalmente
+    if (isCadastro && senha.length < 8) {
+      setErro("A senha deve ter pelo menos 8 caracteres.");
+      return;
+    }
+
+    if (!senha) {
+      setErro("Informe sua senha.");
       return;
     }
 

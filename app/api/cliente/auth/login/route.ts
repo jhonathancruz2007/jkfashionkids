@@ -5,11 +5,24 @@ import { SignJWT } from "jose"
 import { chaveJwt } from "@/lib/jwt"
 import { loginSchema, registerSchema } from "@/lib/validations"
 import { enviarEmailBoasVindas } from "@/lib/email"
+import { ipDaRequisicao, limiteLoginCliente, tempoAmigavel, verificarLimite } from "@/lib/ratelimit"
+
+// Usado quando o e-mail não existe: a resposta demora o mesmo tempo
+const HASH_FALSO = bcrypt.hashSync("senha-ficticia-para-tempo-constante", 10)
 
 export async function POST(request: Request) {
   try {
     const body = await request.json().catch(() => ({}))
     const isCadastro = body?.acao === "cadastro"
+
+    // Limite: 10 tentativas por minuto por IP (login e cadastro)
+    const limite = await verificarLimite(limiteLoginCliente, `ip:${ipDaRequisicao(request)}`)
+    if (!limite.permitido) {
+      return NextResponse.json(
+        { error: `Muitas tentativas. Tente de novo em ${tempoAmigavel(limite.tenteEmSegundos)}.` },
+        { status: 429, headers: { "Retry-After": String(limite.tenteEmSegundos) } }
+      )
+    }
 
     // 1. Isolamento dos campos
     const dadosParaValidar = isCadastro
@@ -72,7 +85,10 @@ export async function POST(request: Request) {
         console.error("=== ERRO AO ENVIAR E-MAIL DE BOAS-VINDAS ===", emailError)
       }
     } else {
-      if (!cliente || !(await bcrypt.compare(senha, cliente.senha))) {
+      // Confere sempre (mesmo sem cliente) para o tempo de resposta não variar
+      const hash = cliente?.senha?.startsWith("$2") ? cliente.senha : HASH_FALSO
+      const confere = await bcrypt.compare(senha, hash)
+      if (!cliente || !confere || hash === HASH_FALSO) {
         return NextResponse.json(
           { error: "E-mail ou senha incorretos." },
           { status: 401 }

@@ -43,7 +43,7 @@ export default function PaginaLoginAdmin() {
       }
 
       // Redireciona diretamente para o painel principal do admin
-      window.location.href = "/admin/dashboard"
+      window.location.href = `/${window.location.pathname.split("/")[1]}/dashboard`
     } catch (err: any) {
       setErro(err.message)
     } finally {

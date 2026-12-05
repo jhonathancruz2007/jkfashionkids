@@ -507,6 +507,11 @@ export default function PaginaDashboardAdmin() {
     const verificarVendas = async () => {
       try {
         const res = await fetch("/api/admin/pedidos", { cache: "no-store" })
+        // Sessão expirada ou senha trocada em outro lugar: volta para o login
+        if (res.status === 404 || res.status === 401) {
+          window.location.href = `/${window.location.pathname.split("/")[1]}/login`
+          return
+        }
         if (!res.ok) return
         const lista: Pedido[] = await res.json()
         if (!Array.isArray(lista)) return
@@ -2055,7 +2060,7 @@ export default function PaginaDashboardAdmin() {
     setSaindo(true)
     try {
       await fetch("/api/admin/auth/logout", { method: "POST" })
-      window.location.href = "/admin/login"
+      window.location.href = `/${window.location.pathname.split("/")[1]}/login`
     } catch (error) {
       console.error("Erro ao deslogar admin:", error)
       setSaindo(false)

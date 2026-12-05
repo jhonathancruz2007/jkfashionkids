@@ -5,6 +5,7 @@ import { StatusPedido } from "@prisma/client";
 import { obterEstoqueDisponivel, precoDeVenda } from "@/lib/estoque";
 import { sincronizarEstoqueProduto } from "@/lib/tiny";
 import { GET as calcularFrete } from "@/app/api/calcular-frete/route";
+import { ipDaRequisicao, limiteCheckout, tempoAmigavel, verificarLimite } from "@/lib/ratelimit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,6 +41,15 @@ async function freteDoServidor(cep: string): Promise<number | null> {
 
 export async function POST(req: Request) {
   try {
+    // Limite: 10 pedidos por minuto por IP (evita spam de pedidos/links de pagamento)
+    const limite = await verificarLimite(limiteCheckout, `ip:${ipDaRequisicao(req)}`);
+    if (!limite.permitido) {
+      return NextResponse.json(
+        { error: `Muitas tentativas seguidas. Tente de novo em ${tempoAmigavel(limite.tenteEmSegundos)}.` },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json().catch(() => null);
     if (!body) {
       return NextResponse.json({ error: "Corpo da requisição inválido." }, { status: 400 });

@@ -10,7 +10,10 @@ export const loginSchema = z.object({
 export const registerSchema = z.object({
   nome: z.string().min(2, "O nome deve ter no mínimo 2 caracteres."),
   email: z.string().email("Formato de e-mail inválido."),
-  senha: z.string().min(6, "A senha deve conter no mínimo 6 caracteres."),
+  senha: z
+    .string()
+    .min(8, "A senha deve ter no mínimo 8 caracteres.")
+    .max(72, "A senha pode ter no máximo 72 caracteres."),
   telefone: z.string().optional().nullable(),
 })
 

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { caminhoSecretoAdmin } from "@/lib/sessao-admin";
 import {
   exchangeAuthorizationCode,
   getOAuthStateCookieName,
@@ -8,7 +9,7 @@ import { cookies } from "next/headers";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const FALLBACK_ADMIN_URL = "https://www.jkfashionkids.com.br/admin";
+const FALLBACK_ADMIN_URL = `https://www.jkfashionkids.com.br${caminhoSecretoAdmin()}/dashboard`;
 
 function getAdminUrlSafe(): URL {
   const configured = (process.env.NEXT_PUBLIC_SITE_URL || "").trim();
@@ -18,7 +19,7 @@ function getAdminUrlSafe(): URL {
       const parsed = new URL(configured);
       // Only allow http(s) origins; ignore accidental paths/query strings.
       if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-        return new URL("/admin", parsed.origin);
+        return new URL(`${caminhoSecretoAdmin()}/dashboard`, parsed.origin);
       }
     } catch {
       // Fall back to the known production origin below.
