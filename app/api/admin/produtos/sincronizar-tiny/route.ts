@@ -2731,6 +2731,10 @@ async function createNewProduct(
 
         categoriaNome:
           null,
+
+        // Produto novo vindo do Tiny aparece em "Novidades" na página inicial
+        localCard:
+          "HOME_NOVIDADES",
       },
     }
   );

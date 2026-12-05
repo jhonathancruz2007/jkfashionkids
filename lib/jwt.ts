@@ -59,13 +59,15 @@ export async function lerTokenAdmin(token: string | undefined): Promise<PayloadA
   }
 }
 
-// Opções do cookie do admin: só HTTPS em produção, invisível para JavaScript,
-// e SameSite=strict (não é enviado por links/formulários de outros sites)
+// Opções do cookie do admin: só HTTPS em produção e invisível para JavaScript.
+// SameSite=lax: não vai em formulários/requisições de outros sites (protege
+// contra CSRF), mas vai quando se chega ao painel por um link (ex.: a volta
+// da autorização do Tiny). Com "strict" o painel perdia o login nessa volta.
 export function opcoesCookieAdmin(maxAge = DURACAO_ADMIN_SEGUNDOS) {
   return {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "strict" as const,
+    sameSite: "lax" as const,
     path: "/",
     maxAge,
   }

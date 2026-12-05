@@ -135,6 +135,35 @@ interface Pedido {
   itens: ItemPedido[]
 }
 
+type RotinaEstoque = {
+  status: {
+    em: number
+    produtosAtualizados: number
+    produtosFalharam: number
+    voltaramAoEstoque: number
+    movimentosReenviados: number
+    novosCadastrados: number
+    novosNaFila: number
+    totalProdutos: number
+    tinyConectado: boolean
+    ultimaBuscaNovos?: number
+    erro?: string
+  } | null
+  novosNaFila: number
+  tinyConectado?: boolean
+  agendamento: { ativo: true; cron: string; destino: string } | { ativo: false; motivo: string }
+}
+
+const haQuanto = (ms?: number) => {
+  if (!ms) return "nunca"
+  const min = Math.round((Date.now() - ms) / 60000)
+  if (min < 1) return "agora há pouco"
+  if (min < 60) return `há ${min} min`
+  const h = Math.round(min / 60)
+  if (h < 24) return `há ${h} h`
+  return `há ${Math.round(h / 24)} dia(s)`
+}
+
 type FiltroProduto = "todos" | "sem-foto" | "esgotados" | "estoque-baixo" | "sem-categoria" | "na-home"
 
 interface ResumoAdmin {
@@ -479,6 +508,40 @@ export default function PaginaDashboardAdmin() {
   const [deletandoPedido, setDeletandoPedido] = useState<boolean>(false)
   const [filtroStatusPedido, setFiltroStatusPedido] = useState<string>("TODOS")
   const [temaEscuro, setTemaEscuro] = useState<boolean>(false)
+  const [rotina, setRotina] = useState<RotinaEstoque | null>(null)
+
+  // Status da atualização automática do estoque (atualiza a cada minuto)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const voltouDoTiny = params.get("tiny") === "conectado"
+    const erroTiny = params.get("tinyError")
+    if (voltouDoTiny || erroTiny) {
+      // limpa a URL para não repetir ao recarregar
+      window.history.replaceState(null, "", window.location.pathname)
+    }
+    if (erroTiny) exibirToast(`Tiny: ${erroTiny}`, "error", 10000)
+    if (voltouDoTiny) {
+      exibirToast("Tiny conectado! Atualizando o estoque agora…", "success", 8000)
+      fetch("/api/admin/rotina", { method: "POST" })
+        .then((r) => r.json())
+        .then((d) => {
+          if (d?.produtosAtualizados !== undefined) {
+            exibirToast(`Estoque atualizado: ${d.produtosAtualizados} produto(s) conferidos no Tiny.`, "success", 8000)
+          }
+          carregar()
+        })
+        .catch(() => undefined)
+    }
+
+    const carregar = () =>
+      fetch("/api/admin/rotina", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => d && setRotina(d))
+        .catch(() => undefined)
+    carregar()
+    const intervalo = setInterval(carregar, 60000)
+    return () => clearInterval(intervalo)
+  }, [])
   const [somAtivo, setSomAtivo] = useState<boolean>(true)
   const [somLiberado, setSomLiberado] = useState<boolean>(true)
   const [notificacoes, setNotificacoes] = useState<"ativas" | "pedir" | "bloqueadas" | "indisponivel">("indisponivel")
@@ -2163,6 +2226,48 @@ export default function PaginaDashboardAdmin() {
     return enc ? enc.label : catLabel || catVal || "Sem Categoria"
   }
 
+  // Selo da atualização automática (fica no lugar dos antigos botões de sincronizar)
+  const SeloRotina = () => {
+    const st = rotina?.status
+    const agendado = rotina?.agendamento?.ativo
+    const desconectado = rotina?.tinyConectado === false
+    const problema = !rotina
+      ? null
+      : desconectado
+      ? "Tiny desconectado: reconecte em Configurações."
+      : !agendado
+      ? (rotina.agendamento as any).motivo
+      : null
+    const texto = !rotina
+      ? "Verificando atualização automática…"
+      : desconectado
+      ? "Tiny desconectado"
+      : !agendado && !st
+      ? "Atualização automática não ativada"
+      : st
+      ? `Estoque automático · atualizado ${haQuanto(st.em)}`
+      : "Estoque automático · aguardando 1ª rodada"
+    const ok = Boolean(rotina) && !problema
+    return (
+      <button
+        type="button"
+        onClick={() => handleMudarAba("config")}
+        title={problema || "Veja os detalhes em Configurações"}
+        className={`inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-semibold transition ${
+          ok
+            ? "border-emerald-200 escuro:border-emerald-500/30 bg-emerald-50 escuro:bg-emerald-500/15 text-emerald-800 escuro:text-emerald-300"
+            : "border-amber-200 escuro:border-amber-500/30 bg-amber-50 escuro:bg-amber-500/15 text-amber-900 escuro:text-amber-200"
+        }`}
+      >
+        <span className="relative flex h-2.5 w-2.5">
+          {ok && <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />}
+          <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${ok ? "bg-emerald-500" : "bg-amber-500"}`} />
+        </span>
+        {texto}
+      </button>
+    )
+  }
+
   const ABAS: { id: typeof abaAtiva; rotulo: string; icone: any; contador?: number }[] = [
     { id: "geral", rotulo: "Visão geral", icone: LayoutDashboard },
     { id: "pedidos", rotulo: "Pedidos", icone: ShoppingBag, contador: pedidosParaEnviar.length },
@@ -2365,10 +2470,7 @@ export default function PaginaDashboardAdmin() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <button type="button" onClick={handleSincronizarTiny} disabled={sincronizandoTiny} className={botaoContorno}>
-                  {sincronizandoTiny ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4 text-rosa-forte escuro:text-[#ff7fae]" />}
-                  {sincronizandoTiny ? "Sincronizando…" : "Sincronizar com o Tiny"}
-                </button>
+                <SeloRotina />
                 <button
                   type="button"
                   onClick={() => {
@@ -2534,34 +2636,11 @@ export default function PaginaDashboardAdmin() {
               <div>
                 <h1 className="text-2xl font-bold md:text-3xl">Produtos</h1>
                 <p className="mt-1 max-w-xl text-sm text-tinta-suave escuro:text-[#b6adc8]">
-                  O estoque vem do Tiny. Use "Sincronizar" para trazer produtos novos e atualizar todos os saldos.
+                  O estoque vem do Tiny e é atualizado sozinho. Produtos novos do Tiny entram automaticamente todo dia de madrugada.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <button type="button" onClick={handleSincronizarTiny} disabled={sincronizandoTiny} className={botaoContorno}>
-                  {sincronizandoTiny ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4 text-rosa-forte escuro:text-[#ff7fae]" />}
-                  {sincronizandoTiny ? "Sincronizando…" : "Sincronizar com o Tiny"}
-                </button>
-                <details className="relative">
-                  <summary className={`${botaoContorno} cursor-pointer list-none`}>Mais opções</summary>
-                  <div className="absolute right-0 z-20 mt-2 w-64 space-y-1 rounded-2xl border border-linha escuro:border-[#372f47] bg-white escuro:bg-[#1c1828] p-2 shadow-xl">
-                    <button
-                      type="button"
-                      onClick={() => { window.location.href = "/api/tiny/oauth" }}
-                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm hover:bg-[#faf7fc] escuro:hover:bg-[#120f1a]"
-                    >
-                      <Key className="h-4 w-4" /> Conectar / reconectar o Tiny
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleReconcilacaoCompletaTiny}
-                      disabled={sincronizandoTiny}
-                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm hover:bg-[#faf7fc] escuro:hover:bg-[#120f1a] disabled:opacity-50"
-                    >
-                      <RefreshCw className="h-4 w-4" /> Reconciliação completa (demora mais)
-                    </button>
-                  </div>
-                </details>
+                <SeloRotina />
                 <button type="button" onClick={handleAbrirNovoProduto} className="btn-primario !py-2.5 !text-sm">
                   <Plus className="h-4 w-4" /> Novo produto
                 </button>
@@ -3046,6 +3125,42 @@ export default function PaginaDashboardAdmin() {
               <h1 className="text-2xl font-bold md:text-3xl">Configurações</h1>
               <p className="mt-1 text-sm text-tinta-suave escuro:text-[#b6adc8]">Integrações da loja e listas usadas no cadastro de produtos.</p>
             </div>
+
+            {/* Atualização automática do estoque */}
+            <section className="space-y-4 rounded-3xl border border-linha escuro:border-[#372f47] bg-white escuro:bg-[#1c1828] p-5 md:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-lg font-bold">Atualização automática do estoque</h2>
+                <SeloRotina />
+              </div>
+              <p className="text-sm text-tinta-suave escuro:text-[#b6adc8]">
+                A cada 10 minutos o site confere o estoque de 15 produtos no Tiny (todo o catálogo em cerca de 1 hora),
+                reenvia ao Tiny as baixas que falharam e cadastra produtos novos. Todo dia às 3h procura produtos novos no Tiny.
+                O checkout sempre confere o estoque na hora da compra.
+              </p>
+              {!rotina?.agendamento?.ativo && rotina && (
+                <p className="rounded-2xl border border-amber-200 escuro:border-amber-500/30 bg-amber-50 escuro:bg-amber-500/15 px-4 py-3 text-sm text-amber-900 escuro:text-amber-200">
+                  {(rotina.agendamento as any).motivo}
+                </p>
+              )}
+              {rotina?.status && (
+                <ul className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                  {[
+                    ["Última rodada", haQuanto(rotina.status.em)],
+                    ["Produtos atualizados na rodada", `${rotina.status.produtosAtualizados} de ${rotina.status.totalProdutos || "?"} no catálogo`],
+                    ["Falharam na rodada", String(rotina.status.produtosFalharam)],
+                    ["Voltaram ao estoque (Avise-me)", String(rotina.status.voltaramAoEstoque)],
+                    ["Baixas reenviadas ao Tiny", String(rotina.status.movimentosReenviados)],
+                    ["Produtos novos na fila", String(rotina.novosNaFila)],
+                    ["Última busca de produtos novos", haQuanto(rotina.status.ultimaBuscaNovos)],
+                  ].map(([rotulo, valor]) => (
+                    <li key={rotulo} className="rounded-2xl bg-[#faf7fc] escuro:bg-[#120f1a] px-4 py-3">
+                      <span className="block text-xs text-tinta-suave escuro:text-[#b6adc8]">{rotulo}</span>
+                      <span className="font-bold">{valor}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
 
             {/* Integrações */}
             <section className="space-y-4 rounded-3xl border border-linha escuro:border-[#372f47] bg-white escuro:bg-[#1c1828] p-5 md:p-6">
