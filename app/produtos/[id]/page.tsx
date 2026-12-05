@@ -422,6 +422,12 @@ export default function ProdutoDetalhePage() {
     estoqueMaxAtual <= 0 || qtdNoCarrinho >= estoqueMaxAtual;
 
   const produtoSemTamanhos = listaTamanhos.length === 0;
+  const estoquesPorTamanho = Object.values(estoqueTamanhosObj);
+  const produtoEsgotado =
+    Boolean(produto) &&
+    (estoquesPorTamanho.length > 0
+      ? estoquesPorTamanho.every((q) => Number(q) <= 0)
+      : Number(produto?.estoque ?? 0) <= 0);
   const produtoSemCores = listaCores.length === 0;
   const produtoSemVariacoes = produtoSemTamanhos && produtoSemCores;
 
@@ -864,10 +870,25 @@ export default function ProdutoDetalhePage() {
                     }}
                     className={`w-full h-full object-cover transition-all duration-700 ease-out ${
                       isHovered ? "scale-150" : "scale-100"
-                    }`}
+                    } ${produtoEsgotado ? "grayscale opacity-60" : ""}`}
                   />
                 ) : (
                   <SemFoto />
+                )}
+
+                {produtoEsgotado && (
+                  <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-white/20">
+                    <span
+                      role="img"
+                      aria-label="Produto esgotado"
+                      className="-rotate-[10deg] rounded-3xl border-4 border-rosa-forte bg-white/95 px-7 py-3 text-center shadow-[0_16px_40px_-12px_rgba(216,27,96,0.6)]"
+                    >
+                      <span className="block font-display text-4xl font-bold uppercase tracking-[0.14em] text-rosa-forte md:text-5xl">
+                        Esgotado
+                      </span>
+                      <span className="block text-sm font-semibold text-tinta-suave">volta em breve</span>
+                    </span>
+                  </div>
                 )}
               </div>
             </div>
@@ -888,8 +909,20 @@ export default function ProdutoDetalhePage() {
                 {formatarNomeProduto(produto.nome)}
               </h1>
 
+              {produtoEsgotado && (
+                <div className="mt-3 flex items-center gap-3 rounded-2xl border-2 border-rosa-forte/30 bg-[#fdf0f6] px-4 py-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-rosa-forte text-white">
+                    <Bell className="h-4 w-4" />
+                  </span>
+                  <div className="text-sm">
+                    <p className="font-extrabold uppercase tracking-wide text-rosa-forte">Esgotado</p>
+                    <p className="text-tinta-suave">Todas as opções acabaram. Clique em <strong>Avisar-me quando chegar</strong> e mandamos um e-mail assim que voltar.</p>
+                  </div>
+                </div>
+              )}
+
               <div className="mt-4 flex flex-wrap items-baseline gap-3 border-b border-linha pb-5">
-                <span className={`text-3xl font-extrabold ${temPromocao ? "text-rosa-forte" : "text-tinta"}`}>
+                <span className={`text-3xl font-extrabold ${produtoEsgotado ? "text-tinta-suave/60 line-through decoration-2" : temPromocao ? "text-rosa-forte" : "text-tinta"}`}>
                   {precoAtual.toLocaleString("pt-BR", {
                     style: "currency",
                     currency: "BRL",
@@ -905,7 +938,7 @@ export default function ProdutoDetalhePage() {
                     </span>
                   )}
 
-                <div className="w-full text-xs text-tinta-suave font-medium flex items-center gap-1.5 pt-1">
+                <div className={`w-full text-xs text-tinta-suave font-medium items-center gap-1.5 pt-1 ${produtoEsgotado ? "hidden" : "flex"}`}>
                   <CreditCard className="h-4 w-4 text-tinta-suave" />
                   <span>
                     ou até <strong>6x de {valorParcela}</strong> sem juros
@@ -1017,7 +1050,8 @@ export default function ProdutoDetalhePage() {
             <div className="space-y-3 pt-2">
               {tamanhoAtualEsgotado ? (
                 <div className="space-y-2 animate-fadeIn">
-                  <div className="w-full flex items-center justify-center gap-2 rounded-2xl bg-amber-50 border border-amber-200 py-3.5 px-4 text-xs font-bold text-amber-800">
+                  {/* Produto inteiro esgotado: o aviso rosa do topo já explica */}
+                  <div className={`w-full items-center justify-center gap-2 rounded-2xl bg-amber-50 ${produtoEsgotado ? "hidden" : "flex"} border border-amber-200 py-3.5 px-4 text-xs font-bold text-amber-800`}>
                     <AlertCircle className="h-4 w-4 text-amber-600 flex-shrink-0" />
                     <span>
                       {estoqueMaxAtual === 0

@@ -570,7 +570,7 @@ export function CardProduto({ produto, isAdmin, onAlterarExibicaoAdmin }: CardPr
                 decoding="async"
                 className={`h-full w-full object-cover transition duration-500 group-hover:scale-[1.04] ${
                   imagemSecundaria ? "group-hover:opacity-0" : ""
-                } ${esgotadoTotal ? "opacity-60" : ""}`}
+                } ${esgotadoTotal ? "opacity-55 grayscale" : ""}`}
               />
               {imagemSecundaria && (
                 <img
@@ -578,7 +578,7 @@ export function CardProduto({ produto, isAdmin, onAlterarExibicaoAdmin }: CardPr
                   alt=""
                   loading="lazy"
                   decoding="async"
-                  className="absolute inset-0 h-full w-full object-cover opacity-0 transition duration-500 group-hover:scale-[1.04] group-hover:opacity-100"
+                  className={`absolute inset-0 h-full w-full object-cover opacity-0 transition duration-500 group-hover:scale-[1.04] ${esgotadoTotal ? "grayscale group-hover:opacity-55" : "group-hover:opacity-100"}`}
                 />
               )}
             </>
@@ -594,12 +594,39 @@ export function CardProduto({ produto, isAdmin, onAlterarExibicaoAdmin }: CardPr
               -{percentualDesconto}%
             </span>
           )}
-          {esgotadoTotal ? (
-            <span className="rounded-full bg-tinta px-2.5 py-1 text-[11px] font-bold text-white">Esgotado</span>
-          ) : ultimasUnidades ? (
+          {esgotadoTotal ? null : ultimasUnidades ? (
             <span className="rounded-full bg-sol px-2.5 py-1 text-[11px] font-bold text-tinta">Últimas unidades</span>
           ) : null}
         </div>
+
+        {/* Esgotado: carimbo grande no centro da foto */}
+        {esgotadoTotal && (
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-white/25">
+            <span
+              role="img"
+              aria-label="Produto esgotado"
+              className="-rotate-[10deg] rounded-2xl border-[3px] border-rosa-forte bg-white/95 px-4 py-2 text-center shadow-[0_10px_30px_-10px_rgba(216,27,96,0.6)] transition-transform duration-300 group-hover:-rotate-[4deg] group-hover:scale-105 sm:px-5"
+            >
+              <span className="block font-display text-xl font-bold uppercase tracking-[0.12em] text-rosa-forte sm:text-2xl">
+                Esgotado
+              </span>
+              <span className="block text-[10px] font-semibold text-tinta-suave sm:text-[11px]">volta em breve</span>
+            </span>
+          </div>
+        )}
+
+        {/* Esgotado: "Avise-me" sempre visível (também no celular) */}
+        {esgotadoTotal && !modalAvisoAberto && (
+          <button
+            type="button"
+            onClick={abrirModalAviso}
+            className="absolute inset-x-2 bottom-2 z-20 flex items-center justify-center gap-1.5 rounded-full bg-tinta/90 py-2 text-[11px] font-bold text-white shadow-lg backdrop-blur transition hover:bg-tinta sm:text-xs"
+          >
+            <Bell className="h-3.5 w-3.5 shrink-0" />
+            <span className="sm:hidden">Avise-me</span>
+            <span className="hidden sm:inline">Avise-me quando chegar</span>
+          </button>
+        )}
 
         {/* Favoritar */}
         <button
@@ -618,7 +645,7 @@ export function CardProduto({ produto, isAdmin, onAlterarExibicaoAdmin }: CardPr
         </button>
 
         {/* Escolha rápida (computador): aparece sobre a foto ao passar o mouse */}
-        {temOpcoes && !modalAvisoAberto && (
+        {temOpcoes && !modalAvisoAberto && !esgotadoTotal && (
           <div
             onClick={(e) => e.stopPropagation()}
             className="pointer-events-none absolute inset-x-2 bottom-2 z-20 hidden translate-y-3 rounded-2xl bg-white/95 p-2.5 opacity-0 shadow-lg backdrop-blur transition duration-300 group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100 sm:block"
@@ -795,10 +822,18 @@ export function CardProduto({ produto, isAdmin, onAlterarExibicaoAdmin }: CardPr
           {temDesconto && (
             <span className="block text-xs text-tinta-suave line-through">{formatarPreco(precoOriginalNum)}</span>
           )}
-          <span className={`block text-lg font-extrabold leading-tight ${temDesconto ? "text-rosa-forte" : "text-tinta"}`}>
+          <span
+            className={`block text-lg font-extrabold leading-tight ${
+              esgotadoTotal ? "text-tinta-suave/60 line-through decoration-2" : temDesconto ? "text-rosa-forte" : "text-tinta"
+            }`}
+          >
             {formatarPreco(precoFinal)}
           </span>
-          {precoFinal > 0 && (
+          {esgotadoTotal ? (
+            <span className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-bold text-rosa-forte sm:text-xs">
+              <span className="h-1.5 w-1.5 rounded-full bg-rosa-forte" /> Indisponível no momento
+            </span>
+          ) : precoFinal > 0 && (
             <span className="block text-[11px] text-tinta-suave sm:text-xs">
               ou {PARCELAS_SEM_JUROS}x de {formatarPreco(parcela)} sem juros
             </span>
